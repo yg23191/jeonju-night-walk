@@ -1,8 +1,8 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { loadKakaoMap } from './KakaoMap.tsx'
-import { distance } from './gis.ts'
+import { distance, sampleLine } from './gis.ts'
 import type { Point } from './gis.ts'
-import { LocationLayer, LOW_POINT_LEVEL, pickDarkReport, pickFieldSite, pickLowLight } from './LocationLayer.tsx'
+import { LocationLayer, LOW_POINT_LEVEL, pickDarkReport, pickFieldSite, pickLowLight, pickSurveyLight, pickSurveyRoad } from './LocationLayer.tsx'
 import type { MapInstance } from './LocationLayer.tsx'
 import { placeLabel, readLocationData } from './locationData.ts'
 import type { Building, Place } from './locationData.ts'
@@ -20,6 +20,11 @@ import { useFieldMeasurements } from './useFieldMeasurements.ts'
 import type { FieldSite } from './fieldMeasurements.ts'
 import { fetchOfficialLamps } from './communityClient.ts'
 import type { OfficialLamps } from './communityClient.ts'
+import { calculateSurvey, surveyDefaults, validateSurvey } from './surveyLighting.ts'
+import type { RoadviewCoverage, SurveyResult } from './surveyLighting.ts'
+import { SurveyPanel } from './SurveyPanel.tsx'
+import type { SurveyLayers } from './SurveyPanel.tsx'
+import surveyDefinition from './yongmeori-survey.json'
 
 type End = 'from' | 'to'
 type SelectedLocation = { point: Point; name?: string }
@@ -34,6 +39,7 @@ const example: Locations = {
 }
 const formatCount = (count: number) => count.toLocaleString('ko-KR')
 const meters = (value: number) => `${formatCount(Math.round(value))} m`
+const yongmeoriSurvey = validateSurvey(surveyDefinition)
 
 interface Props {
   locations: Locations
@@ -73,8 +79,18 @@ export function RealLocations({ locations, onChange }: Props) {
   const [fieldLocationNotice, setFieldLocationNotice] = useState('')
   const [locatingField, setLocatingField] = useState(false)
   const [query, setQuery] = useState('')
+  const [showSurvey, setShowSurvey] = useState(false)
+  const [surveySelected, setSurveySelected] = useState<string>()
+  const [surveyPickedMeters, setSurveyPickedMeters] = useState<number>()
+  const [surveyLightSelected, setSurveyLightSelected] = useState<string>()
+  const [surveyLayers, setSurveyLayers] = useState<SurveyLayers>({ measured: true, modeled: true, lights: true, priority: true })
+  const [surveySettings, setSurveySettings] = useState(surveyDefaults)
+  const [roadviewCoverage, setRoadviewCoverage] = useState<RoadviewCoverage>({})
+  const [roadviewChecking, setRoadviewChecking] = useState(false)
   const reports = useDarkReports()
   const field = useFieldMeasurements()
+  const surveyResults = useMemo(() => showSurvey ? calculateSurvey(yongmeoriSurvey, surveySettings, reports.reports, field.rules.threshold, roadviewCoverage) : [],
+    [showSurvey, surveySettings, reports.reports, field.rules.threshold, roadviewCoverage])
   const officialLampLabel = reports.lampSources.length === 2 ? '전주시 가로등·보안등' :
     reports.lampSources.includes('security') ? '전주시 보안등' :
     reports.lampSources.includes('street') ? '전주시 가로등' : '전주시 조명 자료'
@@ -102,6 +118,41 @@ export function RealLocations({ locations, onChange }: Props) {
     })
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    if (!showSurvey || !instance?.maps.RoadviewClient) return
+    const { maps } = instance
+    const client = new instance.maps.RoadviewClient()
+    let active = true
+    setRoadviewChecking(true)
+    const lookup = (point: Point) => new Promise<boolean | undefined>(resolve => {
+      const timeout = window.setTimeout(() => resolve(undefined), 3500)
+      try {
+        client.getNearestPanoId(new maps.LatLng(point[1], point[0]), 10, id => {
+          window.clearTimeout(timeout)
+          resolve(id !== null)
+        })
+      } catch {
+        window.clearTimeout(timeout)
+        resolve(undefined)
+      }
+    })
+    async function checkRoadview() {
+      const coverage: RoadviewCoverage = {}
+      for (const road of yongmeoriSurvey.roads) {
+        if (!active) return
+        const { samples } = sampleLine(road.line, 12)
+        const indexes = [...new Set([Math.floor(samples.length * 0.2), Math.floor(samples.length * 0.5),
+          Math.floor(samples.length * 0.8)])]
+        const answers = await Promise.all(indexes.map(index => lookup(samples[index].point)))
+        coverage[road.id] = answers.some(answer => answer === undefined) ? 'unknown' :
+          answers.every(Boolean) ? 'present' : answers.some(Boolean) ? 'mixed' : 'absent'
+      }
+      if (active) { setRoadviewCoverage(coverage); setRoadviewChecking(false) }
+    }
+    void checkRoadview()
+    return () => { active = false; setRoadviewChecking(false) }
+  }, [instance, showSurvey])
 
   useEffect(() => {
     if (!showPublicLamps || publicLamps) return
@@ -235,6 +286,24 @@ export function RealLocations({ locations, onChange }: Props) {
         return
       }
     }
+    if (instance && showSurvey) {
+      const lamp = surveyLayers.lights && pickSurveyLight(instance, yongmeoriSurvey, point)
+      if (lamp) {
+        setSurveyLightSelected(lamp.id)
+        setSurveySelected(undefined)
+        return
+      }
+      const hit = pickSurveyRoad(instance, surveyResults, point)
+      if (hit) {
+        setSurveySelected(hit.result.road.id)
+        setSurveyPickedMeters(hit.sample.meters)
+        setSurveyLightSelected(undefined)
+        setFieldSelected('')
+        setPointDetail(undefined)
+        setReportDetail(undefined)
+        return
+      }
+    }
     if (editing || !route) {
       select(point)
       return
@@ -263,6 +332,27 @@ export function RealLocations({ locations, onChange }: Props) {
     const [longitude, latitude] = point
     instance.map.setLevel(LOW_POINT_LEVEL)
     instance.map.setCenter(new instance.maps.LatLng(latitude, longitude))
+  }
+
+  function showSurveyArea() {
+    setShowSurvey(true)
+    setShowLighting(false)
+    reports.cancel()
+    cancelField()
+    if (!instance) return
+    const { map, maps } = instance
+    const bounds = new maps.LatLngBounds()
+    for (const point of yongmeoriSurvey.roads.flatMap(road => road.line)) bounds.extend(new maps.LatLng(point[1], point[0]))
+    for (const { point } of yongmeoriSurvey.lights) bounds.extend(new maps.LatLng(point[1], point[0]))
+    map.setBounds(bounds, 56)
+    container.current?.scrollIntoView({ block: 'nearest' })
+  }
+
+  function selectSurveyRoad(result: SurveyResult) {
+    setSurveySelected(result.road.id)
+    setSurveyPickedMeters(undefined)
+    setSurveyLightSelected(undefined)
+    focusPoint(result.samples[Math.floor(result.samples.length / 2)].point)
   }
 
   function zoomMap(amount: number) {
@@ -368,6 +458,11 @@ export function RealLocations({ locations, onChange }: Props) {
         <button className="text-button" onClick={showExample}>예시 지점 표시</button>
         <p className="notice" role="status">{notice}</p>
       </section>
+      <SurveyPanel data={yongmeoriSurvey} visible={showSurvey} onOpen={showSurveyArea} onClose={() => setShowSurvey(false)}
+        layers={surveyLayers} onLayers={setSurveyLayers} settings={surveySettings} onSettings={setSurveySettings}
+        results={surveyResults} threshold={field.rules.threshold} onSelect={selectSurveyRoad} roadviewChecking={roadviewChecking}
+        selected={surveyResults.find(result => result.road.id === surveySelected)} pickedMeters={surveyPickedMeters}
+        selectedLight={yongmeoriSurvey.lights.find(lamp => lamp.id === surveyLightSelected)} />
       <div ref={fieldSection}>
         <FieldPanel field={field} active={fieldPicking} visible={showField} onVisible={setShowField}
           pending={fieldPending && { ...fieldPending, label: placeLabel(fieldPending.point, places ?? emptyPlaces, fieldPending.site?.siteName) }}
@@ -482,13 +577,16 @@ export function RealLocations({ locations, onChange }: Props) {
           places={showPlaces ? places ?? emptyPlaces : emptyPlaces} lighting={showLighting ? lighting : undefined}
           selected={pointDetail} crime={crime.image} reports={showReports ? reports.reports : undefined} reportPreview={reports.pending}
           fieldSites={showField ? field.sites : undefined} fieldPreview={fieldPending?.point} selectedField={fieldSelected}
-          fieldLocation={fieldLocation} publicLamps={activeLamps} />}
+          fieldLocation={fieldLocation} publicLamps={activeLamps} survey={showSurvey ? {
+            data: yongmeoriSurvey, results: surveyResults, layers: surveyLayers, selected: surveySelected
+          } : undefined} />}
         {instance && <>
           <p className="map-label" role="status">{fieldPicking ? <>
             {locatingField ? '현재 위치를 찾는 중입니다. ' : fieldLocationNotice && `${fieldLocationNotice} `}
             조도계로 측정한 보행로 지점을 누르세요.
           </> :
             reports.placing ? '어두워서 피하고 싶은 공공 보행 구간을 누르세요.' :
+            showSurvey ? '용머리마을 조사 · 조사 기록과 보간 조도' :
             editing || !route ? `${names[picking]}로 지정할 지점을 누르세요.` :
               !showLighting ? '보행 경로를 확인하세요.' : lighting?.low.length || lighting?.segments.length ?
                 '빨간 점이나 구간을 누르면 상세를 볼 수 있습니다.' : '현재 경로에서 표시할 저조도 지점이 없습니다.'}</p>

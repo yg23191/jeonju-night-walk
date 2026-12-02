@@ -7,6 +7,8 @@ import type { RouteLighting } from './routeLighting.ts'
 import type { ReportCell } from './reportLocations.ts'
 import type { CrimeImage } from './useCrimeMap.ts'
 import type { FieldSite } from './fieldMeasurements.ts'
+import type { SurveyData, SurveyResult } from './surveyLighting.ts'
+import type { SurveyLayers } from './SurveyPanel.tsx'
 import { wansanBoundary } from './wansan.ts'
 
 type SDK = Awaited<ReturnType<typeof loadKakaoMap>>
@@ -81,6 +83,34 @@ export function pickFieldSite(instance: MapInstance, sites: FieldSite[], positio
   return selected
 }
 
+export function pickSurveyRoad(instance: MapInstance, results: SurveyResult[], point: Point) {
+  const pixel = pixels(instance)
+  const target = pixel(point)
+  let closest = 10
+  let selected: { result: SurveyResult; sample: SurveyResult['samples'][number] } | undefined
+  for (const result of results) {
+    for (const sample of result.samples) {
+      const { x, y } = pixel(sample.point)
+      const gap = Math.hypot(x - target.x, y - target.y)
+      if (gap < closest) { closest = gap; selected = { result, sample } }
+    }
+  }
+  return selected
+}
+
+export function pickSurveyLight(instance: MapInstance, data: SurveyData, point: Point) {
+  const pixel = pixels(instance)
+  const target = pixel(point)
+  let closest = 10
+  let selected: SurveyData['lights'][number] | undefined
+  for (const light of data.lights) {
+    const { x, y } = pixel(light.point)
+    const gap = Math.hypot(x - target.x, y - target.y)
+    if (gap < closest) { closest = gap; selected = light }
+  }
+  return selected
+}
+
 interface Props {
   instance: MapInstance
   buildings: Building[]
@@ -95,10 +125,11 @@ interface Props {
   fieldLocation?: Point
   selectedField?: string
   publicLamps?: Point[]
+  survey?: { data: SurveyData; results: SurveyResult[]; layers: SurveyLayers; selected?: string }
 }
 
 export function LocationLayer({ instance, buildings, places, lighting, selected, crime, reports, reportPreview,
-  fieldSites, fieldPreview, fieldLocation, selectedField, publicLamps }: Props) {
+  fieldSites, fieldPreview, fieldLocation, selectedField, publicLamps, survey }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -241,6 +272,74 @@ export function LocationLayer({ instance, buildings, places, lighting, selected,
           ctx.fillText(String(count), x + radius + 2, y + 3)
         }
       }
+      if (survey) {
+        ctx.save()
+        ctx.lineCap = 'round'
+        ctx.lineJoin = 'round'
+        const trace = (line: readonly Point[], color: string, weight: number, dash: number[] = []) => {
+          ctx.beginPath()
+          line.forEach((point, i) => {
+            const { x, y } = pixel(point)
+            if (i) ctx.lineTo(x, y)
+            else ctx.moveTo(x, y)
+          })
+          ctx.strokeStyle = color
+          ctx.lineWidth = weight
+          ctx.setLineDash(dash)
+          ctx.stroke()
+        }
+        for (const { road, samples } of survey.results) {
+          if (road.id === survey.selected) trace(road.line, '#fff', 15)
+          if (survey.layers.priority && road.improvement) trace(road.line, '#e7b400', 12)
+          if (survey.layers.measured && road.observedLux) trace(road.line, '#b91d36', 8)
+          if (survey.layers.modeled) {
+            for (let i = 1; i < samples.length; i++) {
+              const a = samples[i - 1], b = samples[i]
+              if (a.estimate === null || b.estimate === null) continue
+              const amount = Math.min(1, Math.log1p((a.estimate + b.estimate) / 2 * 5) / Math.log(501))
+              trace([a.point, b.point], `hsl(${270 - amount * 220} 90% ${30 + amount * 32}%)`, 4)
+            }
+          }
+          if (!road.observedLux && !road.improvement && survey.layers.measured) trace(road.line, '#596878', 2, [4, 4])
+        }
+        ctx.setLineDash([])
+        if (survey.layers.measured) for (const reading of survey.data.readings) {
+          ctx.strokeStyle = '#fff'
+          ctx.lineWidth = 1
+          dot(reading.point, 3.5, '#a81932')
+        }
+        if (survey.layers.lights) for (const light of survey.data.lights) {
+          if (light.state === 'on') {
+            ctx.strokeStyle = '#fff'
+            ctx.lineWidth = 1.4
+            dot(light.point, 4.5, '#08794b')
+          } else {
+            const { x, y } = pixel(light.point)
+            if (x < 0 || x > width || y < 0 || y > height) continue
+            if (light.state === 'off') {
+              ctx.beginPath()
+              ctx.moveTo(x - 4, y - 4)
+              ctx.lineTo(x + 4, y + 4)
+              ctx.moveTo(x + 4, y - 4)
+              ctx.lineTo(x - 4, y + 4)
+              ctx.strokeStyle = '#fff'
+              ctx.lineWidth = 4
+              ctx.stroke()
+              ctx.strokeStyle = '#086740'
+              ctx.lineWidth = 2
+              ctx.stroke()
+            } else {
+              ctx.fillStyle = '#7a4900'
+              ctx.strokeStyle = '#fff'
+              ctx.lineWidth = 2
+              ctx.font = 'bold 18px system-ui'
+              ctx.strokeText('★', x - 8, y + 6)
+              ctx.fillText('★', x - 8, y + 6)
+            }
+          }
+        }
+        ctx.restore()
+      }
       for (const report of reports ?? []) reportMarker(report.point, 7, false, report.count)
       if (reportPreview) reportMarker(reportPreview, 10, true)
       function fieldMarker(point: Point, color: string, size: number) {
@@ -285,7 +384,7 @@ export function LocationLayer({ instance, buildings, places, lighting, selected,
       maps.event.removeListener(map, 'idle', schedule)
     }
   }, [instance, buildings, places, lighting, selected, crime, reports, reportPreview,
-    fieldSites, fieldPreview, fieldLocation, selectedField, publicLamps])
+    fieldSites, fieldPreview, fieldLocation, selectedField, publicLamps, survey])
 
   return <canvas ref={canvasRef} className="location-layer" aria-hidden="true" />
 }

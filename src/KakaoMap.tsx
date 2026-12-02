@@ -33,6 +33,9 @@ interface KakaoMaps {
   load(callback: () => void): void
   LatLng: new (latitude: number, longitude: number) => KakaoPosition
   LatLngBounds: new () => KakaoBounds
+  RoadviewClient?: new () => {
+    getNearestPanoId(position: KakaoPosition, radius: number, callback: (id: number | null) => void): void
+  }
   Map: new (element: HTMLElement, options: { center: object; level: number }) => KakaoMapInstance
   CustomOverlay: new (options: {
     map: KakaoMapInstance
