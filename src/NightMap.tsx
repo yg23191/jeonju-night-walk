@@ -41,7 +41,7 @@ export function NightMap(props:Props) {
       if(props.officer){const bounds=new maps.LatLngBounds();bounds.extend(new maps.LatLng(wansanBounds[1],wansanBounds[0]));bounds.extend(new maps.LatLng(wansanBounds[3],wansanBounds[2]));map.setBounds(bounds,30)}
       const update=()=>setVersion(v=>v+1)
       maps.event.addListener(map,'click',click);maps.event.addListener(map,'bounds_changed',update)
-      const resize=()=>{map.relayout();setViewport({width:container.current!.clientWidth,height:container.current!.clientHeight});update()}
+      const resize=()=>{const center=map.getCenter();map.relayout();map.setCenter(center);setViewport({width:container.current!.clientWidth,height:container.current!.clientHeight});update()}
       const observer=new ResizeObserver(resize);observer.observe(container.current);resize()
       setInstance(state);onReady.current(state)
       cleanup=()=>{observer.disconnect();maps.event.removeListener(map,'click',click);maps.event.removeListener(map,'bounds_changed',update)}
@@ -57,7 +57,7 @@ export function NightMap(props:Props) {
     const bounds=new instance.maps.LatLngBounds()
     for(const p of [...focusLine,...(props.from?[props.from]:[]),...(props.to?[props.to]:[])])bounds.extend(new instance.maps.LatLng(p[1],p[0]))
     instance.map.setBounds(bounds,60)
-  },[instance,focusLine])
+  },[instance,focusLine,viewport.width,viewport.height])
   useEffect(()=>{
     if(!instance||!props.location)return
     instance.map.setCenter(new instance.maps.LatLng(props.location[1],props.location[0]));instance.map.setLevel(3)

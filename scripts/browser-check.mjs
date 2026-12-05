@@ -142,7 +142,11 @@ try{
  await a.locator(`.route-lamp[data-lamp-id="${lampFixture.id}"]`).waitFor({timeout:60000})
  await a.locator('.night-light-glow').waitFor({timeout:60000})
  const positiveRouteLampCount=await a.locator('.route-lamp').count()
- for(const page of[a,b]){await page.setViewportSize({width:390,height:844});await page.screenshot({path:resolve(folder,page===a?'civil-mobile.png':'officer-mobile.png'),fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)}
+ for(const page of[a,b]){
+  await page.setViewportSize({width:390,height:844})
+  if(page===a){await a.locator('.night-light-glow').waitFor({timeout:60000});const lampBox=await a.locator(`.route-lamp[data-lamp-id="${lampFixture.id}"]`).boundingBox(),mapBox=await a.locator('.night-basemap').boundingBox();assert.ok(lampBox.x>=mapBox.x&&lampBox.x+lampBox.width<=mapBox.x+mapBox.width&&lampBox.y>=mapBox.y&&lampBox.y+lampBox.height<=mapBox.y+mapBox.height,'selected facility stays inside the resized map')}
+  await page.screenshot({path:resolve(folder,page===a?'civil-mobile.png':'officer-mobile.png'),fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+ }
  await a.getByRole('button',{name:'경로 초기화',exact:true}).click()
  assert.equal(await a.locator('.route-lamp, .night-light-glow').count(),0)
  assert.equal(await a.getByRole('checkbox',{name:'가로등·보안등 위치',exact:true}).isDisabled(),true)
