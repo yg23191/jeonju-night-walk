@@ -1,0 +1,71 @@
+/* From Uiverse.io by WhiteNervosa - https://uiverse.io/WhiteNervosa/orange-chipmunk-72
+ * MIT License, Copyright (c) WhiteNervosa (WhiteNervosa) */
+
+/* The original translucent face assumes a dark canvas. This composite keeps
+ * the same dark chip readable on the app's existing cream surfaces. */
+:root {
+  --nw-chip-idle: #303030;
+  --nw-chip-hover: #2c2c2c;
+  --nw-chip-checked: #2d6737;
+  --nw-chip-checked-hover: #34723f;
+  --nw-chip-color: rgba(255, 255, 255, .7);
+  --nw-chip-shadow: 0 2px 1px 0 rgba(0, 0, 0, .15) inset, 0 1px 1px 0 rgba(255, 255, 255, .17);
+  --nw-chip-raised: 0 -4px 1px 0 rgba(0, 0, 0, .23) inset, 0 -1px 1px 0 rgba(255, 255, 255, .17), 0 2px 4px 1px rgba(0, 0, 0, .17);
+  --nw-chip-checked-shadow: 0 -4px 1px 0 rgba(0, 0, 0, .26) inset, 0 -1px 1px 0 rgba(255, 255, 255, .17), 0 3px 6px 2px rgba(0, 0, 0, .15);
+  --nw-chip-ease: cubic-bezier(.25, .8, .25, 1);
+}
+.nw-chip-holder { position: relative; display: inline-flex; min-width: 0; margin: 5px; vertical-align: middle; }
+.nw-chip-holder > input.nw-chip-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; padding: 0; margin: 0; border: 0; opacity: 0; cursor: pointer; }
+.nw-chip-holder > label.nw-chip-check-label { display: block; margin: 0; padding: 0; max-width: 100%; cursor: pointer; }
+.nw-chip-holder .nw-chip-face, button.nw-chip-button, .night-app button.nw-chip-button {
+  position: relative; overflow: hidden; cursor: pointer; user-select: none;
+  min-width: 55px; min-height: 32px; height: auto; padding: 2px 8px;
+  border: 0; border-radius: 5px; background: var(--nw-chip-idle); color: var(--nw-chip-color);
+  box-shadow: var(--nw-chip-shadow); outline: none;
+  transition: color 300ms var(--nw-chip-ease), background-color 300ms var(--nw-chip-ease), box-shadow 300ms var(--nw-chip-ease);
+}
+.nw-chip-holder .nw-chip-face { display: flex; align-items: center; justify-content: center; width: fit-content; }
+button.nw-chip-button, .night-app button.nw-chip-button { font-size: 18px; font-weight: 900; line-height: 1.45; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+button.nw-chip-button > :is(.nw-chip-text, strong), .night-app button.nw-chip-button > :is(.nw-chip-text, strong) { font-weight: 900; }
+.nw-chip-holder .nw-chip-inner { font-size: 18px; font-weight: 900; line-height: 1.45; pointer-events: none; }
+.nw-chip-holder .nw-chip-inner, button.nw-chip-button > * { transition: transform 300ms var(--nw-chip-ease); transform: translateY(0); }
+.nw-chip-holder .nw-chip-inner, button.nw-chip-button :is(span, strong, small, dt, dd) { color: inherit; }
+.nw-chip-holder > .nw-chip-input:not(:disabled):hover + .nw-chip-check-label .nw-chip-face, button.nw-chip-button:hover:not(:disabled), .night-app button.nw-chip-button:hover:not(:disabled) {
+  background: var(--nw-chip-hover); color: white; box-shadow: var(--nw-chip-raised);
+}
+.nw-chip-holder > .nw-chip-input:not(:disabled):hover + .nw-chip-check-label .nw-chip-inner, button.nw-chip-button:hover:not(:disabled) > * { transform: translateY(-2px); }
+.nw-chip-holder > .nw-chip-input:checked + .nw-chip-check-label .nw-chip-face,
+button.nw-chip-button:is([aria-pressed=true], .chosen, .active), .night-app button.nw-chip-button:is([aria-pressed=true], .chosen, .active) {
+  background: var(--nw-chip-checked); color: white; box-shadow: var(--nw-chip-raised);
+}
+.nw-chip-holder > .nw-chip-input:checked + .nw-chip-check-label .nw-chip-inner,
+button.nw-chip-button:is([aria-pressed=true], .chosen, .active) > * { transform: translateY(-2px); }
+.nw-chip-holder > .nw-chip-input:checked:not(:disabled):hover + .nw-chip-check-label .nw-chip-face,
+button.nw-chip-button:is([aria-pressed=true], .chosen, .active):hover:not(:disabled), .night-app button.nw-chip-button:is([aria-pressed=true], .chosen, .active):hover:not(:disabled) {
+  background: var(--nw-chip-checked-hover); box-shadow: var(--nw-chip-checked-shadow);
+}
+.nw-chip-holder > .nw-chip-input:focus-visible + .nw-chip-check-label .nw-chip-face, button.nw-chip-button:focus-visible, .night-app button.nw-chip-button:focus-visible {
+  outline: 2px solid var(--color-focus, #765000); outline-offset: 3px;
+}
+.nw-chip-holder > .nw-chip-input:disabled, .nw-chip-holder > .nw-chip-input:disabled + .nw-chip-check-label, button.nw-chip-button:disabled { cursor: not-allowed; }
+.nw-chip-holder > .nw-chip-input:disabled + .nw-chip-check-label .nw-chip-face, .night-app button.nw-chip-button:disabled {
+  background: var(--nw-chip-idle); color: var(--nw-chip-color); box-shadow: var(--nw-chip-shadow); opacity: .45; pointer-events: none;
+}
+.nw-chip-holder > .nw-chip-input:disabled + .nw-chip-check-label .nw-chip-inner { transform: none; }
+.night-app button.nw-chip-button.walk-role-action { min-height: 44px; padding: 8px 16px; }
+.night-app button.nw-chip-button.walk-switch { padding: 5px 8px; font-size: 14px; }
+.night-app button.nw-chip-button:is(.primary-action, .secondary-action) { min-height: 46px; padding: 10px 12px; }
+.night-app button.nw-chip-button.endpoint-choice { padding: 12px; }
+.night-app button.nw-chip-button.endpoint-choice > span { border: 0; padding-right: 0; }
+.night-app button.nw-chip-button.route-option { padding: 16px; }
+.night-app button.nw-chip-button.route-option dt { color: inherit; opacity: .75; }
+.night-app button.nw-chip-button.route-option .walk-route-name i { border-color: currentColor; background: transparent; color: inherit; }
+.night-app button.nw-chip-button:is(.walk-switch, .text-button, .night-full-area), .night-app .inline-actions button.nw-chip-button { font-size: 14px; }
+.night-app .night-zoom button.nw-chip-button { min-width: 36px; width: 36px; height: 36px; font-size: 22px; }
+.night-app .night-zoom { gap: 3px; padding: 3px; background: transparent; border: 0; overflow: visible; }
+.night-layer-tools .nw-chip-holder { max-width: 100%; margin: 0; }
+.night-layer-tools .nw-chip-inner { font-size: 14px; }
+button.nw-chip-button.intro-skip { padding: 8px 16px; min-height: 44px; font-size: 14px; }
+@media (prefers-reduced-motion: reduce) {
+  .nw-chip-holder .nw-chip-inner, button.nw-chip-button > * { transition: none; }
+}

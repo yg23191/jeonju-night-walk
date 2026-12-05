@@ -14,8 +14,4 @@
   --font-display: system-ui, "Malgun Gothic", sans-serif; --font-body: system-ui, "Malgun Gothic", sans-serif; --font-outlier: var(--font-body);
   --radius-card: 12px; --radius-pill: 999px; --rule-hair: 1px; --shadow-card: none;
   --tracking-display: -0.02em;
-  --intro-night: #101522; --intro-metal: #646a7e; --intro-hood: #6b7083;
-  --intro-bulb: #ffe8be; --intro-fill-color: #fff1d4; --intro-caption: #dce0e8;
-  --intro-outer: radial-gradient(circle closest-side, #f4d7a6bf 0%, #dcae7b86 27%, #ad856343 60%, #ad856300 100%);
-  --intro-core: radial-gradient(circle closest-side, #fffdf8 0%, #ffeac3 24%, #f3c0805e 62%, #f3c08000 100%);
 }

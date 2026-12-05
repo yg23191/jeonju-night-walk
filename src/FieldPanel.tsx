@@ -1,3 +1,4 @@
+import { ChipButton, ChipCheckbox } from './ChipControls.tsx'
 import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { fieldCsv, readFieldCsvBytes } from './fieldMeasurements.ts'
@@ -109,11 +110,11 @@ export function FieldPanel({ field, active, visible, onVisible, pending, onStart
     {field.storageIssue && <p className="notice" role="alert">{field.storageIssue}</p>}
     <p className="muted">현재 판정 · 중앙값 {field.rules.threshold} lx 미만 · 최소 {field.rules.minReadings}회</p>
     {!coordinateOnly && <><div className="layer-controls">
-      <label><input type="checkbox" checked={visible} onChange={event => onVisible(event.target.checked)} />실측 지점 표시</label>
+      <ChipCheckbox checked={visible} onChange={event => onVisible(event.target.checked)}>실측 지점 표시</ChipCheckbox>
     </div>
     <div className="layer-controls">
-      <button className="pick" disabled={!mapReady && !active} onClick={() => { setMessage(''); if (active) onCancel(); else onStart() }}>{active ? '실측 선택 취소' : '실측 지점 찍기'}</button>
-      <button className="pick" disabled={!onLocate || locating || Boolean(pending)} onClick={() => { setMessage(''); onLocate?.() }}>현재 위치 주변에서 찍기</button>
+      <ChipButton className="pick" disabled={!mapReady && !active} onClick={() => { setMessage(''); if (active) onCancel(); else onStart() }}>{active ? '실측 선택 취소' : '실측 지점 찍기'}</ChipButton>
+      <ChipButton className="pick" disabled={!onLocate || locating || Boolean(pending)} onClick={() => { setMessage(''); onLocate?.() }}>현재 위치 주변에서 찍기</ChipButton>
     </div>
     </>}
     {!pending && <details className="field-options">
@@ -121,7 +122,7 @@ export function FieldPanel({ field, active, visible, onVisible, pending, onStart
       <form className="field-form" onSubmit={chooseCoordinates}>
         <label>경도<input type="number" name="longitude" inputMode="decimal" step="any" min="-180" max="180" required /></label>
         <label>위도<input type="number" name="latitude" inputMode="decimal" step="any" min="-90" max="90" required /></label>
-        <button className="pick" type="submit">이 좌표에서 측정</button>
+        <ChipButton className="pick" type="submit">이 좌표에서 측정</ChipButton>
       </form>
     </details>}
     {pending && <form className="field-form" key={pending.site?.id ?? pending.point.join(',')} onSubmit={save}>
@@ -138,8 +139,8 @@ export function FieldPanel({ field, active, visible, onVisible, pending, onStart
       <label>센서 방향<select name="direction" defaultValue={previousDirection}>
         {directions.map(direction => <option key={direction}>{direction}</option>)}
       </select></label>
-      <button className="pick active" type="submit">실측값 저장</button>
-      {coordinateOnly && <button className="text-button" type="button" onClick={onCancel}>좌표 선택 취소</button>}
+      <ChipButton className="pick active" type="submit">실측값 저장</ChipButton>
+      {coordinateOnly && <ChipButton className="text-button" type="button" onClick={onCancel}>좌표 선택 취소</ChipButton>}
     </form>}
     <details className="field-options">
       <summary>판정 기준과 CSV</summary>
@@ -154,22 +155,22 @@ export function FieldPanel({ field, active, visible, onVisible, pending, onStart
         <p className="muted">마지막 측정 시각부터 15분 이내에 같은 높이와 방향으로 잰 값의 중앙값이 기준 미만이면 저조도로 표시합니다.</p>
         <label>CSV 가져오기<input type="file" accept=".csv,text/csv" onChange={upload} /></label>
         <div className="section-title">
-          <button className="text-button" onClick={() => download('wansan-field-template.csv', fieldCsv([]))}>빈 양식 받기</button>
-          <button className="text-button" disabled={!field.readings.length}
-            onClick={() => download('wansan-field-readings.csv', fieldCsv(field.readings))}>실측값 내보내기</button>
+          <ChipButton className="text-button" onClick={() => download('wansan-field-template.csv', fieldCsv([]))}>빈 양식 받기</ChipButton>
+          <ChipButton className="text-button" disabled={!field.readings.length}
+            onClick={() => download('wansan-field-readings.csv', fieldCsv(field.readings))}>실측값 내보내기</ChipButton>
         </div>
       </div>
     </details>
     {field.sites.length > 0 && <div className="routes location-results" aria-label="저장된 실측 지점">
       {field.sites.map(site => <div key={site.id} className="field-site-row">
-        <button onClick={() => onSite(site)}><span>{titleFor(site)}</span><span>{site.median.toFixed(2)} lx</span></button>
+        <ChipButton onClick={() => onSite(site)}><span>{titleFor(site)}</span><span>{site.median.toFixed(2)} lx</span></ChipButton>
         {confirmRemove === site.id ? <div className="section-title"><span className="muted">이 지점의 실측값 삭제?</span>
-          <button className="text-button" onClick={() => setConfirmRemove('')}>취소</button>
-          <button className="text-button" onClick={() => {
+          <ChipButton className="text-button" onClick={() => setConfirmRemove('')}>취소</ChipButton>
+          <ChipButton className="text-button" onClick={() => {
             try { field.removeSite(site.id); setConfirmRemove(''); setMessage('지점의 실측값을 삭제했습니다.') }
             catch (error) { setMessage((error as Error).message) }
-          }}>삭제 확인</button></div> :
-          <button className="text-button" onClick={() => setConfirmRemove(site.id)}>지점 삭제</button>}
+          }}>삭제 확인</ChipButton></div> :
+          <ChipButton className="text-button" onClick={() => setConfirmRemove(site.id)}>지점 삭제</ChipButton>}
       </div>)}
     </div>}
     {message && <p className="notice" role="status">{message}</p>}

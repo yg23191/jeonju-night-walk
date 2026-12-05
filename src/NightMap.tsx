@@ -1,3 +1,4 @@
+import { ChipButton } from './ChipControls.tsx'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { hasKakaoKey, loadKakaoMap } from './KakaoMap.tsx'
 import type { MapInstance } from './LocationLayer.tsx'
@@ -110,7 +111,7 @@ export function NightMap(props:Props) {
       {props.location&&(()=>{const[x,y]=project(props.location!);return <g transform={`translate(${x} ${y})`}><circle r="16" fill="#459bff" fillOpacity=".18"/><circle r="6" fill="#3e9aff" stroke="white" strokeWidth="2"/>{props.heading!==undefined&&<path className="device-heading" d="M0 -34 L-8 -18 L0 -22 L8 -18 Z" fill="#75b7ff" transform={`rotate(${props.heading})`}/>}<title>현재 위치{props.heading===undefined?' · 방향 정보 없음':` · 방향 ${Math.round(props.heading)}도`}</title></g>})()}
     </svg>}
     <div className="night-map-caption">JEONJU <span>완산구 · 카카오 지도</span></div>
-    {instance&&<><button className="night-full-area" onClick={()=>{const bounds=new instance.maps.LatLngBounds();bounds.extend(new instance.maps.LatLng(wansanBounds[1],wansanBounds[0]));bounds.extend(new instance.maps.LatLng(wansanBounds[3],wansanBounds[2]));instance.map.setBounds(bounds,30)}}>완산구 전체 보기</button><div className="night-zoom"><button aria-label="지도 확대" onClick={()=>instance.map.setLevel(instance.map.getLevel()-1)}>+</button><button aria-label="지도 축소" onClick={()=>instance.map.setLevel(instance.map.getLevel()+1)}>−</button></div></>}
+    {instance&&<><ChipButton className="night-full-area" onClick={()=>{const bounds=new instance.maps.LatLngBounds();bounds.extend(new instance.maps.LatLng(wansanBounds[1],wansanBounds[0]));bounds.extend(new instance.maps.LatLng(wansanBounds[3],wansanBounds[2]));instance.map.setBounds(bounds,30)}}>완산구 전체 보기</ChipButton><div className="night-zoom"><ChipButton aria-label="지도 확대" onClick={()=>instance.map.setLevel(instance.map.getLevel()-1)}>+</ChipButton><ChipButton aria-label="지도 축소" onClick={()=>instance.map.setLevel(instance.map.getLevel()+1)}>−</ChipButton></div></>}
     {!instance&&<div className="night-map-error" role="status">{error||'카카오 실제 지도 불러오는 중…'}</div>}
     <span className="night-map-footnote">{selectedRoute?'선택 경로의 조명만 표시합니다. 노란빛·빨간 점은 실측 또는 모델 기준입니다.':'출발·도착점을 정하면 경로와 포함된 조명만 표시합니다.'}</span>
   </div>

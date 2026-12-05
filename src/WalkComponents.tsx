@@ -1,3 +1,5 @@
+import { ChipButton } from './ChipControls.tsx'
+import { RoleSwitch } from './RoleSwitch.tsx'
 import type { LitRoute, RouteComparison } from './illumination.ts'
 import './walk-components.css'
 
@@ -6,15 +8,15 @@ const meters=(value:number)=>Math.round(value).toLocaleString('ko-KR')
 export function RoleEntry({category,title,description,onClick}:{category:string;title:string;description:string;onClick:()=>void}) {
   return <article className="onboarding-role walk-role">
     <span className="walk-role-copy"><small>{category}</small><span>{description}</span></span>
-    <button className="walk-role-action" onClick={onClick}><strong>{title}</strong><ArrowIcon/></button>
+    <ChipButton className="walk-role-action" onClick={onClick}><strong>{title}</strong><ArrowIcon/></ChipButton>
   </article>
 }
 
-export function WorkspaceHeader({officer,onBack}:{officer:boolean;onBack:()=>void}) {
+export function WorkspaceHeader({officer,onRoleChange}:{officer:boolean;onRoleChange:(officer:boolean)=>void}) {
   return <header className="night-header walk-header">
     <b><span className="walk-brand-mark" aria-hidden="true">☾</span> 전주 밤길 <small>완산구</small></b>
     <nav aria-label="화면 내 이동"><a href="#walk-endpoints">출발과 도착</a><a href="#walk-map">지도</a><a href="#walk-report">어두운 길 제보</a>{officer&&<a href="#walk-ranking">우선 검토 순위</a>}</nav>
-    <div><span>{officer?'공공 · 현장 검토':'민간 · 귀갓길 안내'}</span><button className="walk-switch" onClick={onBack}>이용 목적 바꾸기 <i aria-hidden="true"><ArrowIcon/></i></button></div>
+    <RoleSwitch officer={officer} onChange={onRoleChange}/>
   </header>
 }
 
@@ -34,10 +36,10 @@ export function RouteChoicePanel({routes,lighting,hasEndpoints,selected,onSelect
       :!hasEndpoints?<p className="night-muted">출발지와 도착지를 정해 주세요.</p>
       :lighting.error?<p className="night-notice">{lighting.error}</p>
       :<>
-        <div className="walk-route-options">{routes.map(({id,label,route})=><button className={'route-option '+(selected===id?'active':'')} key={id} onClick={()=>onSelect(id)} aria-pressed={selected===id}>
+        <div className="walk-route-options">{routes.map(({id,label,route})=><ChipButton className={'route-option '+(selected===id?'active':'')} key={id} onClick={()=>onSelect(id)} aria-pressed={selected===id}>
           <strong><span className="walk-route-name">{label}<i aria-hidden="true">{selected===id?<CheckIcon/>:<ArrowIcon/>}</i></span><span>{meters(route.meters)} m · 약 {route.minutes}분</span></strong>
           <dl><div><dt>임계값 미만</dt><dd>{meters(route.lowMeters)} m</dd></div><div><dt>자료 부족</dt><dd>{meters(route.unknownMeters)} m</dd></div><div><dt>추가 이동</dt><dd>+{meters(Math.max(0,route.meters-(lighting.comparison?.shortest?.meters??0)))} m</dd></div><div><dt>실측 적용</dt><dd>{meters(route.measuredMeters)} m</dd></div></dl>
-        </button>)}</div>
+        </ChipButton>)}</div>
         {lighting.comparison?.message&&<p className="night-muted">{lighting.comparison.message}</p>}
         {lighting.comparison?.shortest&&<p className="night-muted">선택 위치와 보행망 간 오차: 출발 {meters(lighting.comparison.shortest.startOffset)} m · 도착 {meters(lighting.comparison.shortest.endOffset)} m. 소요 시간은 분당 70 m 기준입니다.</p>}
       </>}

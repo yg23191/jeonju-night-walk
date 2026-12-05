@@ -1,33 +1,34 @@
 /* Hallmark · shape: app screen · genre: atmospheric · theme: brand · redesign: full · copy: verbatim
- * nav: existing destinations · signature: streetlamp light fills the viewport before role selection · states: introduction, selection, map loading, empty, error, full
+ * nav: existing destinations · signature: supplied GoRide brand entrance reveals role selection · states: introduction, selection, map loading, empty, error, full
  * axes: light/system-sans/warm · posture: restrained · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: legibility during light expansion; selection mounts only after the solid light frame. */
-/* Hallmark · user requirement: supplied streetlamp illustration and full-screen light introduction take precedence over the no-illustration default. */
-/* Hallmark · dismissed 3 · border-left belongs to the supplied streetlamp arm geometry, not to a decorative stripe beside page copy. */
+/* The supplied GoRide intro is adapted to the existing walking service and palette. */
 /* Hallmark · dismissed 49 · the route card is one keyboard-selectable summary with distance and lux metrics; its visible short title identifies the choice. */
 @import url('./tokens.css');
 @import url('./base.css');
 
 .night-app { font-family: var(--font-body); }
 .night-intro {
-  --intro-progress: 0; --intro-fill: 0; --bulb-x: 52%; --bulb-y: 36%; --lamp-size: min(36vh, 48vw);
-  position: fixed; inset: 0; z-index: var(--z-modal); max-width: none; margin: 0; padding: 0;
-  min-height: 100dvh; display: block; overflow: clip; isolation: isolate; background: var(--intro-night);
+  position: fixed; inset: 0; z-index: var(--z-modal); margin: 0; padding: 24px;
+  min-height: 100dvh; display: grid; place-items: center; overflow: clip;
+  background: radial-gradient(70% 45% at 50% 42%, #ffffff59, transparent 70%), var(--color-accent);
+  color: var(--color-accent-ink); font-family: var(--font-body); color-scheme: light;
+  opacity: 1; transition: opacity 450ms ease-out;
 }
-.intro-lamp { position: absolute; z-index: 1; top: var(--bulb-y); left: var(--bulb-x); width: var(--lamp-size); height: var(--lamp-size); color: var(--intro-metal); }
-.intro-lamp-post { position: absolute; bottom: 0; left: -24%; width: 2.3%; height: 86%; background: currentColor; border-radius: 3px; }
-.intro-lamp-arm { position: absolute; top: -9%; left: -24%; width: 24%; height: 27%; border-top: max(3px, calc(var(--lamp-size) * .023)) solid currentColor; border-left: max(3px, calc(var(--lamp-size) * .023)) solid currentColor; border-top-left-radius: 100% 90%; }
-.intro-lamp-hood { position: absolute; bottom: 100%; left: -11%; width: 22%; height: 9.5%; border-radius: 60% 60% 9% 9% / 100% 100% 9% 9%; background: var(--intro-hood); }
-.intro-lamp-bulb { position: absolute; top: 0; left: -9%; width: 18%; height: max(2px, calc(var(--lamp-size) * .009)); border-radius: 0 0 5px 5px; background: var(--intro-bulb); }
-.intro-glow { position: absolute; top: var(--bulb-y); left: var(--bulb-x); width: 280vmax; height: 280vmax; pointer-events: none; }
-.intro-glow-outer { z-index: 2; background: var(--intro-outer); opacity: calc(.24 + .72 * var(--intro-progress)); transform: translate(-50%, -50%) scale(calc(.008 + .992 * var(--intro-progress))); }
-.intro-glow-core { z-index: 3; background: var(--intro-core); opacity: calc(.42 + .56 * var(--intro-progress)); transform: translate(-50%, -50%) scale(calc(.004 + .54 * var(--intro-progress))); }
-.intro-flood { position: absolute; inset: 0; z-index: 4; background: var(--intro-fill-color); opacity: var(--intro-fill); pointer-events: none; }
-.intro-skip { position: absolute; z-index: 5; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); min-height: 44px; padding: var(--space-xs) var(--space-md); border: 1px solid var(--intro-metal); border-radius: var(--radius-card); color: var(--intro-caption); background: var(--intro-night); font-size: var(--text-sm); }
-.intro-skip:hover { border-color: var(--intro-bulb); }
+.night-intro[data-phase=leaving] { opacity: 0; }
+.intro-brand { display: flex; flex-direction: column; align-items: center; }
+.intro-mark { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 28px; background: var(--color-paper-3); font-size: 72px; line-height: 1; box-shadow: 0 18px 30px -14px #78500073; animation: intro-mark-in 700ms cubic-bezier(.22, 1.3, .36, 1) 100ms both; }
+.intro-name { margin-top: 24px; font-size: clamp(34px, 8vw, 44px); font-weight: 700; line-height: 1.1; letter-spacing: -.05em; animation: intro-name-in 600ms cubic-bezier(.22, 1, .36, 1) 300ms both; }
+.intro-tagline { margin-top: 8px; font-size: 15px; font-weight: 500; animation: intro-tagline-in 600ms ease-out 500ms both; }
+.intro-road { position: relative; width: 192px; margin-top: 48px; border-top: 2px dashed color-mix(in srgb, var(--color-ink) 35%, transparent); }
+.intro-walker { position: absolute; left: 0; bottom: 0; animation: intro-walk 1600ms cubic-bezier(.65, 0, .35, 1) 200ms both; }
+.intro-skip { position: absolute; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); min-height: 44px; padding: var(--space-xs) var(--space-md); border: 1px solid currentColor; border-radius: 6px; color: inherit; background: transparent; font-size: var(--text-sm); }
+.intro-skip:hover { background: #ffffff40; }
 .intro-skip:active { transform: translateY(1px); }
-.intro-skip:focus-visible { outline-color: var(--intro-bulb); }
-.night-intro[data-phase=filled] .intro-skip { visibility: hidden; }
+.intro-skip:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+@keyframes intro-mark-in { from { opacity: 0; transform: scale(.6) rotate(-12deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes intro-name-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes intro-tagline-in { from { opacity: 0; } to { opacity: .7; } }
+@keyframes intro-walk { from { left: 0; transform: translateX(0); } to { left: 100%; transform: translateX(-100%); } }
 
 .night-app.night-onboarding { min-height: 100dvh; background: var(--color-paper); color: var(--color-ink); color-scheme: light; animation: entry-arrive var(--dur-long) ease-out both; }
 .night-onboarding .onboarding-scene { position: relative; min-height: 100dvh; height: auto; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0; overflow: visible; }
@@ -83,5 +84,5 @@
 }
 @media(prefers-reduced-motion:reduce) {
   .night-app.night-onboarding { animation: none; }
-  .intro-glow { display: none; }
+  .night-intro { display: none; }
 }
