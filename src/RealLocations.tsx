@@ -166,9 +166,9 @@ export function RealLocations({ locations, onChange }: Props) {
   }, [showPublicLamps, publicLamps])
 
   useEffect(() => {
-    if (!showOfficialLamps || officialLamps) return
+    if (!showOfficialLamps || officialLamps || reports.mode === 'loading') return
     const controller = new AbortController()
-    fetchOfficialLamps(controller.signal).then(data => {
+    fetchOfficialLamps(controller.signal, reports.mode === 'shared').then(data => {
       if (!controller.signal.aborted) {
         setOfficialLamps(data)
         setLampError(false)
@@ -177,7 +177,7 @@ export function RealLocations({ locations, onChange }: Props) {
       if (!controller.signal.aborted) setLampError(true)
     })
     return () => controller.abort()
-  }, [showOfficialLamps, officialLamps])
+  }, [showOfficialLamps, officialLamps, reports.mode])
 
   useEffect(() => {
     let active = true

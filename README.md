@@ -4,7 +4,7 @@
 
 | 실행 환경 | 실제 위치·실측 | 시민 제보 및 공식 레이어 |
 | --- | --- | --- |
-| GitHub Pages 공개 지도 | 카카오 지도, 보행 경로, 브라우저 실측 저장과 CSV 백업 | 현재 제보는 브라우저에 저장됩니다. 공용 제보와 키가 필요한 공식 레이어에는 별도 HTTPS API 서버가 필요합니다. |
+| GitHub Pages 공개 지도 | 카카오 지도, 보행 경로, 브라우저 실측 저장과 CSV 백업 | 완산구 보안등 공개 좌표를 표시합니다. 현재 제보는 브라우저에 저장되며 공용 제보와 키가 필요한 공식 레이어에는 별도 HTTPS API 서버가 필요합니다. |
 | 로컬 Node 서버 | 공개 지도와 같은 실측 기능 | 제보를 SQLite에 저장합니다. 로컬 설정에 따라 전주시 보안등 스냅샷과 발급 승인된 공식 API를 사용할 수 있습니다. |
 
 ## 실행
@@ -58,7 +58,7 @@ GitHub Pages에서는 Node 서버를 별도 HTTPS 호스트에 실행하고, 지
 
 발급받은 공식 API 키는 Git에서 제외되는 `.env.local`에 저장합니다. 카카오 JavaScript 키에만 `VITE_` 변수명을 사용합니다. [전주시 가로등](https://www.data.go.kr/data/15056885/openapi.do)은 `JEONJU_STREETLAMP_API_KEY`, [전주시 보안등](https://www.data.go.kr/data/15057163/openapi.do)은 `JEONJU_SECURITY_LIGHT_API_KEY`를 사용합니다. 키를 설정한 뒤 Node 서버를 재시작하면 완료된 자료를 카카오 지도에 겹칠 수 있습니다. 완산구 경계 밖 좌표는 서버에서 제외합니다.
 
-보안등 API를 사용할 수 없는 경우, 전주시가 [전국보안등정보표준데이터](https://www.data.go.kr/data/15017320/standard.do)에 공개한 CSV를 정리한 좌표 파일을 로컬 서버에서 사용할 수 있습니다. `JEONJU_SECURITY_LIGHT_SNAPSHOT_FILE`에 Git에서 제외되는 좌표 파일 경로를 지정합니다. 형식은 `{ "asOf": "2025-02-10", "points": [[경도, 위도], ...] }`입니다. 전주시 제공 CSV에서 관리기관이 완산구청인 2025-02-10 기록만 선택하고 완산구 경계 밖과 중복 좌표를 제외한 자료입니다. 화면에서 기준일을 확인할 수 있으며 시설 위치에 해당합니다.
+공개 지도에서 **전주시 보안등**을 켜면 `public/data/wansan-jeonju-security-lights.json`을 표시합니다. 전주시가 [전국보안등정보표준데이터](https://www.data.go.kr/data/15017320/standard.do)에 공개한 CSV에서 관리기관이 완산구청인 2025-02-10 기록만 선택하고 완산구 경계 밖과 중복 좌표를 제외한 8,857곳입니다. 화면에 출처와 기준일을 표시합니다. API 서버가 연결된 경우 서버의 보안등 자료를 우선 표시하고, 조회가 실패하면 공개 좌표 파일을 사용합니다. 로컬 서버의 자료를 바꾸려면 `JEONJU_SECURITY_LIGHT_SNAPSHOT_FILE`에 `{ "asOf": "YYYY-MM-DD", "points": [[경도, 위도], ...] }` 파일의 경로를 지정합니다.
 
 ### 완산구 위치 자료
 

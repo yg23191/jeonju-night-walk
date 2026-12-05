@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { connectCommunity, fetchSharedReports, saveDarkReport } from './communityClient.ts'
+import { connectCommunity, fetchSharedReports, publishedLampSource, saveDarkReport } from './communityClient.ts'
 import type { CommunityMode, LampSource } from './communityClient.ts'
 import type { Point } from './gis.ts'
 import { reportCell, reportCellKey } from './reportLocations.ts'
@@ -8,7 +8,7 @@ import type { ReportCell } from './reportLocations.ts'
 export function useDarkReports() {
   const [mode, setMode] = useState<CommunityMode>('loading')
   const [safemap, setSafemap] = useState(false)
-  const [lampSources, setLampSources] = useState<LampSource[]>([])
+  const [lampSources, setLampSources] = useState<LampSource[]>([publishedLampSource])
   const [reports, setReports] = useState<ReportCell[]>([])
   const [placing, setPlacing] = useState(false)
   const [pending, setPending] = useState<Point>()
@@ -22,7 +22,7 @@ export function useDarkReports() {
       setMode(state.mode)
       setReports(state.reports)
       setSafemap(state.safemap)
-      setLampSources(state.lamps)
+      setLampSources([...new Set([...state.lamps, publishedLampSource])])
     }).catch(() => {
       if (!controller.signal.aborted) setMode('unavailable')
     })

@@ -10,6 +10,7 @@ const idsKey = 'wansan-dark-report-ids-v1'
 export type CommunityMode = 'loading' | 'shared' | 'local' | 'unavailable'
 export type LampSource = 'street' | 'security'
 export type OfficialLamps = { type: LampSource; points?: Point[]; asOf?: string; error?: boolean }
+export const publishedLampSource: LampSource = 'security'
 
 function readStored<T>(key: string, fallback: T): T {
   try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback } catch { return fallback }
@@ -35,10 +36,22 @@ export async function connectCommunity(signal: AbortSignal) {
   }
 }
 
-export async function fetchOfficialLamps(signal: AbortSignal): Promise<OfficialLamps[]> {
-  const result = await fetch(api('jeonju-lamps'), { signal })
-  if (!result.ok) throw new Error('Official public lights unavailable')
-  return result.json()
+export async function fetchOfficialLamps(signal: AbortSignal, useApi: boolean): Promise<OfficialLamps[]> {
+  let lamps: OfficialLamps[] = []
+  if (useApi) {
+    try {
+      const result = await fetch(api('jeonju-lamps'), { signal })
+      if (result.ok) lamps = await result.json()
+    } catch (error) {
+      if (signal.aborted) throw error
+    }
+  }
+  if (lamps.some(source => source.type === publishedLampSource && !source.error)) return lamps
+
+  const result = await fetch(`${import.meta.env.BASE_URL}data/wansan-jeonju-security-lights.json`, { signal })
+  if (!result.ok) throw new Error('Published security light data unavailable')
+  const { points, asOf } = await result.json()
+  return [...lamps.filter(source => source.type !== publishedLampSource), { type: publishedLampSource, points, asOf }]
 }
 
 export async function fetchSharedReports(signal: AbortSignal): Promise<ReportCell[]> {
