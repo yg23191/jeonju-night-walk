@@ -1,0 +1,33 @@
+services:
+  api:
+    build:
+      context: .
+      args:
+        VITE_KAKAO_MAP_JS_KEY: ${VITE_KAKAO_MAP_JS_KEY:?Set the Kakao browser key}
+        VITE_COMMUNITY_API_URL: ${VITE_COMMUNITY_API_URL:-}
+    env_file: .env.server
+    environment:
+      HOST: 0.0.0.0
+      PORT: 8787
+      COMMUNITY_DB_FILE: /data/reports.sqlite
+    volumes:
+      - reports:/data
+    restart: unless-stopped
+  https:
+    image: caddy:2-alpine
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set the public HTTPS hostname}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+    restart: unless-stopped
+volumes:
+  reports:
+  certificates:
+  caddy_config:

@@ -40,10 +40,11 @@ interface Props {
   onSaved: (id: string) => void
   onSite: (site: FieldSite) => void
   titleFor: (site: FieldSite) => string
+  coordinateOnly?: boolean
 }
 
 export function FieldPanel({ field, active, visible, onVisible, pending, onStart, onCancel, mapReady, onCoordinates,
-  onLocate, locating, onSaved, onSite, titleFor }: Props) {
+  onLocate, locating, onSaved, onSite, titleFor, coordinateOnly = false }: Props) {
   const [message, setMessage] = useState('')
   const [confirmRemove, setConfirmRemove] = useState('')
   const previousDirection = pending?.site?.direction || sensorDirections[0]
@@ -107,13 +108,14 @@ export function FieldPanel({ field, active, visible, onVisible, pending, onStart
     <p className="muted">등록한 측정값은 이 브라우저에 보관됩니다.</p>
     {field.storageIssue && <p className="notice" role="alert">{field.storageIssue}</p>}
     <p className="muted">현재 판정 · 중앙값 {field.rules.threshold} lx 미만 · 최소 {field.rules.minReadings}회</p>
-    <div className="layer-controls">
+    {!coordinateOnly && <><div className="layer-controls">
       <label><input type="checkbox" checked={visible} onChange={event => onVisible(event.target.checked)} />실측 지점 표시</label>
     </div>
     <div className="layer-controls">
       <button className="pick" disabled={!mapReady && !active} onClick={() => { setMessage(''); if (active) onCancel(); else onStart() }}>{active ? '실측 선택 취소' : '실측 지점 찍기'}</button>
       <button className="pick" disabled={!onLocate || locating || Boolean(pending)} onClick={() => { setMessage(''); onLocate?.() }}>현재 위치 주변에서 찍기</button>
     </div>
+    </>}
     {!pending && <details className="field-options">
       <summary>좌표로 실측 지점 지정</summary>
       <form className="field-form" onSubmit={chooseCoordinates}>
@@ -137,6 +139,7 @@ export function FieldPanel({ field, active, visible, onVisible, pending, onStart
         {directions.map(direction => <option key={direction}>{direction}</option>)}
       </select></label>
       <button className="pick active" type="submit">실측값 저장</button>
+      {coordinateOnly && <button className="text-button" type="button" onClick={onCancel}>좌표 선택 취소</button>}
     </form>}
     <details className="field-options">
       <summary>판정 기준과 CSV</summary>

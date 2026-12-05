@@ -57,29 +57,33 @@ function snap(point: Point, points: Point[], edges: Edge[]) {
   return best
 }
 
-export function findWalkingPath(network: WalkingNetwork, from: Point, to: Point) {
+export function findWalkingPath(network: WalkingNetwork, from: Point, to: Point,
+  cost?: (a: Point, b: Point, edgeIndex: number) => number) {
   const first = snap(from, network.nodes, network.edges)
   const last = snap(to, network.nodes, network.edges)
   if (!first || !last) return undefined
   const points = [...network.nodes, first.point, last.point]
   const start = points.length - 2, finish = points.length - 1
   const neighbors: Neighbor[][] = points.map(() => [])
-  function link(a: number, b: number) {
-    neighbors[a].push([b, distance(points[a], points[b])])
+  function link(a: number, b: number, edgeIndex: number) {
+    const meters = distance(points[a], points[b])
+    // A* remains admissible: weighted cost cannot be less than distance.
+    neighbors[a].push([b, Math.max(meters, cost?.(points[a], points[b], edgeIndex) ?? meters)])
   }
-  for (const [a,b,direction] of network.edges) {
-    if (direction >= 0) link(a,b)
-    if (direction <= 0) link(b,a)
+  for (const [index, [a,b,direction]] of network.edges.entries()) {
+    if (direction >= 0) link(a,b,index)
+    if (direction <= 0) link(b,a,index)
   }
   const [firstA, firstB, firstDirection] = first.edge
   const [lastA, lastB, lastDirection] = last.edge
-  if (firstDirection <= 0 || first.fraction === 0) link(start, firstA)
-  if (firstDirection >= 0 || first.fraction === 1) link(start, firstB)
-  if (lastDirection >= 0 || last.fraction === 0) link(lastA, finish)
-  if (lastDirection <= 0 || last.fraction === 1) link(lastB, finish)
+  const firstIndex = network.edges.indexOf(first.edge), lastIndex = network.edges.indexOf(last.edge)
+  if (firstDirection <= 0 || first.fraction === 0) link(start, firstA, firstIndex)
+  if (firstDirection >= 0 || first.fraction === 1) link(start, firstB, firstIndex)
+  if (lastDirection >= 0 || last.fraction === 0) link(lastA, finish, lastIndex)
+  if (lastDirection <= 0 || last.fraction === 1) link(lastB, finish, lastIndex)
   if (first.edge === last.edge &&
       ((firstDirection >= 0 && first.fraction <= last.fraction) ||
-       (firstDirection <= 0 && first.fraction >= last.fraction))) link(start, finish)
+       (firstDirection <= 0 && first.fraction >= last.fraction))) link(start, finish, firstIndex)
 
   const totals = points.map(() => Infinity), parents = points.map(() => -1)
   const closed = new Uint8Array(points.length)
@@ -92,7 +96,9 @@ export function findWalkingPath(network: WalkingNetwork, from: Point, to: Point)
     if (id === finish) {
       const line: Point[] = []
       for (let current = finish; current >= 0; current = parents[current]) line.push(points[current])
-      return { line: line.reverse(), meters: totals[finish], startOffset: first.meters, endOffset: last.meters }
+      line.reverse()
+      const meters = line.reduce((sum, point, i) => sum + (i ? distance(line[i - 1], point) : 0), 0)
+      return { line, meters, cost: totals[finish], startOffset: first.meters, endOffset: last.meters }
     }
     closed[id] = 1
     for (const [next, meters] of neighbors[id]) {

@@ -1,10 +1,11 @@
 import { createServer } from 'node:http'
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, statSync, readFileSync } from 'node:fs'
 import { dirname, extname, resolve, sep } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { reportCell, reportCellKey } from '../src/reportLocations.ts'
 import { configuredLampSources, officialLampPositions } from './jeonju-lamps.mjs'
 import { safemapTile } from './safemap.mjs'
+import { createSegmentService } from './segments.mjs'
 
 for (const file of ['.env.local', '.env']) {
   if (existsSync(file)) process.loadEnvFile(file)
@@ -16,6 +17,9 @@ const dist = resolve('dist')
 const filename = resolve(process.env.COMMUNITY_DB_FILE || '.community/reports.sqlite')
 mkdirSync(dirname(filename), { recursive: true })
 const db = new DatabaseSync(filename)
+const segments = createSegmentService({ db,
+  network: JSON.parse(readFileSync('public/data/wansan-walking.json', 'utf8')),
+  places: JSON.parse(readFileSync('public/data/wansan-places.json', 'utf8')) })
 db.exec(`
   PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS reports (
@@ -32,7 +36,7 @@ const countCell = db.prepare('SELECT count(*) AS count FROM reports WHERE cell =
 const groupedReports = db.prepare('SELECT lng, lat, count(*) AS count FROM reports GROUP BY cell')
 const safeMapKey = process.env.SAFEMAP_SERVICE_KEY?.trim()
 const reportLimits = new Map()
-const maxBody = 1024
+const maxBody = 32768
 
 function reply(res, code, body) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
@@ -80,16 +84,16 @@ async function handle(req, res) {
   if (url.pathname.startsWith('/api/')) {
     const origin = req.headers.origin
     const sameHost = origin === 'http://' + req.headers.host || origin === 'https://' + req.headers.host
-    if (origin && origin !== publicOrigin && !sameHost) return reply(res, 403, { code: 'origin_denied' })
+    if (origin && !publicOrigin.split(',').map(s => s.trim()).includes(origin) && !sameHost) return reply(res, 403, { code: 'origin_denied' })
     if (origin) res.setHeader('Access-Control-Allow-Origin', origin)
     res.setHeader('Vary', 'Origin')
     res.setHeader('X-Content-Type-Options', 'nosniff')
     if (req.method === 'OPTIONS') {
-      res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type' })
+      res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Report-Client' })
       return res.end()
     }
     if (req.method === 'GET' && url.pathname === '/api/community/settings') {
-      return reply(res, 200, { safemap: Boolean(safeMapKey), lamps: configuredLampSources() })
+      return reply(res, 200, { safemap: Boolean(safeMapKey), lamps: configuredLampSources(), ...segments.settings })
     }
     if (req.method === 'GET' && url.pathname === '/api/community/jeonju-lamps') {
       return reply(res, 200, await officialLampPositions())
@@ -112,6 +116,9 @@ async function handle(req, res) {
       return reply(res, 200, { point, count: countCell.get(cell).count })
     }
     if (req.method === 'GET' && url.pathname === '/api/community/crime-map') return sendSafemap(url, res)
+    if (!['GET','HEAD'].includes(req.method) && !/^application\/json\b/.test(req.headers['content-type'] || '') && req.method !== 'DELETE') return reply(res,415,{code:'json_required'})
+    if (!['GET','HEAD'].includes(req.method) && !withinSubmitLimit(req)) return reply(res,429,{code:'too_many_reports'})
+    if (await segments.handle(req,res,url,readJson,reply)) return
     return reply(res, 404, { code: 'not_found' })
   }
 

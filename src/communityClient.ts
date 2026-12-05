@@ -3,7 +3,8 @@ import type { ReportCell } from './reportLocations.ts'
 import type { Point } from './gis.ts'
 
 const configuredApi = import.meta.env.VITE_COMMUNITY_API_URL?.trim().replace(/\/+$/, '')
-const api = (path: string) => (configuredApi || '') + '/api/community/' + path
+export const communityApi = (path: string) => (configuredApi || '') + '/api/community/' + path
+const api = communityApi
 const localKey = 'wansan-dark-reports-v1'
 const idsKey = 'wansan-dark-report-ids-v1'
 

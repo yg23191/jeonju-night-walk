@@ -19,10 +19,11 @@ interface KakaoMapInstance {
   setBounds(bounds: KakaoBounds, padding: number): void
   getCenter(): KakaoPosition
   setCenter(position: KakaoPosition): void
+  relayout(): void
   getLevel(): number
   setLevel(level: number): void
   getBounds(): { getSouthWest(): KakaoPosition; getNorthEast(): KakaoPosition }
-  getProjection(): { containerPointFromCoords(position: KakaoPosition): { x: number; y: number } }
+  getProjection(): { containerPointFromCoords(position: KakaoPosition): { x: number; y: number }; coordsFromContainerPoint(point: {x:number;y:number}): KakaoPosition }
 }
 
 interface KakaoOverlay {
@@ -33,6 +34,7 @@ interface KakaoMaps {
   load(callback: () => void): void
   LatLng: new (latitude: number, longitude: number) => KakaoPosition
   LatLngBounds: new () => KakaoBounds
+  Point: new (x: number, y: number) => {x:number;y:number}
   RoadviewClient?: new () => {
     getNearestPanoId(position: KakaoPosition, radius: number, callback: (id: number | null) => void): void
   }

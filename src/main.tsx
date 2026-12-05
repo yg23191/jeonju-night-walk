@@ -10,13 +10,14 @@ import { analyze, classify, settings, summarize } from './light.ts'
 import type { Estimate } from './light.ts'
 import { demoRoutes } from './routes.ts'
 import './style.css'
+import { NightWalkApp } from './NightWalkApp.tsx'
 
 type End = 'from' | 'to'
 const meters = (n: number) => new Intl.NumberFormat('ko-KR',{maximumFractionDigits:0}).format(n) + ' m'
 const lux = (n: number) => n.toFixed(2) + ' lx'
 const empty: Estimate[] = []
 
-function App() {
+function LegacyAnalysis() {
   const [showReal, setShowReal] = useState(hasKakaoKey)
   const [locations, setLocations] = useState<Locations>({})
   const [showKakao, setShowKakao] = useState(false)
@@ -143,5 +144,5 @@ function App() {
   </>
 }
 
-createRoot(document.getElementById('root')!).render(<App />)
+createRoot(document.getElementById('root')!).render(<NightWalkApp />)
 
