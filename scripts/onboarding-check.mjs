@@ -18,6 +18,7 @@ try {
   assert.equal(await page.locator('.intro-name').textContent(),'전주 밤길')
   const initialWalkerX=await page.locator('.intro-walker').evaluate(el=>el.getBoundingClientRect().x)
   await page.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.intro-name')).opacity)>.98)
+  await page.waitForFunction(start=>document.querySelector('.intro-walker')?.getBoundingClientRect().x>start+20,initialWalkerX,{timeout:1500})
   const walkerX=await page.locator('.intro-walker').evaluate(el=>el.getBoundingClientRect().x)
   assert.ok(walkerX>initialWalkerX+20,'the walking loader moves along the road')
   assert.equal(await page.locator('.night-onboarding').evaluate(el=>el.parentElement.inert),true)
