@@ -7,6 +7,7 @@ export function useLighting(input: LightingInput | undefined, from: Point | unde
   const pending=useRef(new Map<number,{resolve:(v:any)=>void;reject:(e:Error)=>void}>())
   const [ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('')
   const [comparison,setComparison]=useState<RouteComparison>()
+  const computedFor=useRef<{from:Point;to:Point;threshold:number;input:LightingInput|undefined}>(undefined)
   const request=useCallback((type:string,data:object={})=>new Promise<any>((resolve,reject)=>{
     const id=++sequence.current
     if(!worker.current) {reject(new Error('조도 모델 준비 중'));return}
@@ -37,13 +38,14 @@ export function useLighting(input: LightingInput | undefined, from: Point | unde
     let active=true
     setBusy(true);setError('')
     const timer=window.setTimeout(()=>{
-      request('route',{from,to,threshold}).then(value=>{if(active)setComparison(value.result)}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setBusy(false)})
+      request('route',{from,to,threshold}).then(value=>{if(active){computedFor.current={from,to,threshold,input};setComparison(value.result)}}).catch(e=>{if(active)setError(e.message)}).finally(()=>{if(active)setBusy(false)})
     },180)
     return ()=>{active=false;window.clearTimeout(timer)}
-  },[ready,from,to,threshold,request])
-  const heat=useCallback(async(points:Point[]):Promise<(number|null)[]>=>{
+  },[ready,from,to,threshold,input,request])
+  const heat=useCallback(async(points:Point[],lampIds:string[]):Promise<(number|null)[]>=>{
     if(!ready) return points.map(()=>null)
-    return (await request('heat',{points})).values
+    return (await request('heat',{points,lampIds})).values
   },[ready,request])
-  return {ready,busy,error,comparison,heat}
+  const current=computedFor.current
+  return {ready,busy,error,comparison:current?.from===from&&current?.to===to&&current?.threshold===threshold&&current?.input===input?comparison:undefined,heat}
 }

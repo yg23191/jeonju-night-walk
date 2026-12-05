@@ -5,7 +5,7 @@ import type { SurveyRoad } from './surveyLighting.ts'
 import { RoadGraph, interpolate, projectEdge } from './roadGraph.ts'
 import type { RoadEdge } from './roadGraph.ts'
 import { findWalkingPath } from './walkingNetwork.ts'
-import { clipSurveyLine } from './audienceModel.ts'
+import { clipSurveyLine, pointToLineDistance } from './audienceModel.ts'
 import type { WalkingNetwork } from './walkingNetwork.ts'
 
 export interface ModelLamp { id: string; point: Point; intensity?: number; height?: number; underLux?: number; off?: boolean; source: string }
@@ -16,6 +16,22 @@ export interface LitSample extends LightValue { point: Point; meters: number }
 export interface LitRoute { line: Point[]; meters: number; minutes: number; lowMeters: number; unknownMeters: number; measuredMeters: number; samples: LitSample[]; startOffset: number; endOffset: number }
 export interface RouteComparison { shortest?: LitRoute; brighter?: LitRoute; alternative: boolean; message?: string; threshold: number }
 export const lightingDefaults = { intensity: 300, height: 6, radius: 40, cornerTransmission: .05, sampleMeters: 5, darkPenalty: 5, unknownPenalty: 6, walkingMetersPerMinute: 70 }
+
+// Only facilities attached to the selected road portion are displayed. The
+// five-metre tolerance includes roadside fixtures without including parallel alleys.
+export function lampsOnRoute(line: Point[] | undefined, lamps: ModelLamp[], graph: RoadGraph | undefined): ModelLamp[] {
+  if (!line || line.length < 2 || !graph) return []
+  const parts=graph.parts(line)
+  if (!parts.length) return []
+  const west=Math.min(...line.map(p=>p[0]))-5/80000,east=Math.max(...line.map(p=>p[0]))+5/80000,
+    south=Math.min(...line.map(p=>p[1]))-5/110000,north=Math.max(...line.map(p=>p[1]))+5/110000
+  return lamps.filter(lamp=>{
+    const [x,y]=lamp.point
+    if(x<west||x>east||y<south||y>north||pointToLineDistance(lamp.point,line)>5)return false
+    const snap=graph.nearest(lamp.point,5)
+    return Boolean(snap&&parts.some(part=>part.edgeId===snap.edge.id&&snap.at>=part.start-.01&&snap.at<=part.end+.01))
+  })
+}
 
 class Spatial<T> {
   cells = new Map<string,T[]>()
@@ -94,8 +110,15 @@ export class IlluminationModel {
       const road=ranges.sort((a,b)=>a.road.observedLux![0]-b.road.observedLux![0])[0]?.road
       if(road)return{lux:road.observedLux![0],kind:'measured',measuredAt:this.input.roadsMeasuredAt,source:`${road.source} · 구간 범위 최솟값`}
     }
+    return this.modeledValue(point,edge)
+  }
+  glow(point: Point, lampIds: ReadonlySet<string>): number | null {
+    return this.modeledValue(point,this.graph.nearest(point,3)?.edge,lampIds).lux
+  }
+  private modeledValue(point: Point, edge?: RoadEdge, lampIds?: ReadonlySet<string>): LightValue {
     let lux=0,count=0
     for(const lamp of this.lamps.near(point)) {
+      if(lampIds&&!lampIds.has(lamp.id))continue
       const meters=distance(lamp.point,point)
       if(meters>lightingDefaults.radius) continue
       if(!this.lampEdges.has(lamp.id)) this.lampEdges.set(lamp.id,this.graph.nearest(lamp.point,30)?.edge)

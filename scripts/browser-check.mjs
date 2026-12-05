@@ -22,6 +22,14 @@ for(const edge of candidates){
  if(other){fixture=edge;parallel=other;break}
 }
 assert.ok(fixture&&parallel,'actual network fixtures')
+const lampPoints=JSON.parse(readFileSync('public/data/wansan-jeonju-security-lights.json','utf8')).points
+const surveyLights=JSON.parse(readFileSync('src/yongmeori-survey.json','utf8')).lights
+let lampFixture
+for(const [index,point] of lampPoints.entries()){
+ const snap=graph.nearest(point,4)
+ if(snap&&snap.at>12&&snap.at<snap.edge.meters-12&&!surveyLights.some(l=>distance(l.point,point)<4)&&lampPoints.filter(p=>distance(p,point)<2).length===1){lampFixture={snap,id:`security-${index}`};break}
+}
+assert.ok(lampFixture,'actual on-route facility fixture')
 const probe=createServer();await new Promise(r=>probe.listen(0,'127.0.0.1',r));const port=probe.address().port;await new Promise(r=>probe.close(r))
 const password=randomBytes(24).toString('hex'),child=spawn(process.execPath,['server/community.mjs'],{stdio:['ignore','pipe','pipe'],env:{...process.env,PORT:String(port),COMMUNITY_DB_FILE:resolve(folder,`reports-${randomUUID()}.sqlite`),COMMUNITY_ALLOWED_ORIGIN:new URL(base).origin,OFFICER_USERNAME:'browser-test',OFFICER_PASSWORD:password,OFFICER_PASSWORD_SCRYPT:''}})
 const apiOrigin=`http://127.0.0.1:${port}`
@@ -42,6 +50,8 @@ try{
  for(const page of[a,b])page.on('pageerror',error=>errors.push(error.message))
  await a.goto(base,{waitUntil:'networkidle'});await a.getByRole('button',{name:/귀갓길 찾기/}).click()
  await a.locator('.night-overlay').waitFor({timeout:25000})
+ assert.equal(await a.locator('.route-lamp, .night-light-glow').count(),0)
+ assert.equal(await a.getByRole('checkbox',{name:'가로등·보안등 위치',exact:true}).isDisabled(),true)
  await a.getByRole('button',{name:'앞쪽 길이 어두워요',exact:true}).click()
  assert.match(await a.locator('.report-card').innerText(),/시작점을 선택/)
  await a.getByRole('button',{name:'내 위치·방향 사용',exact:true}).click()
@@ -101,16 +111,43 @@ try{
  for(const row of current.rows){assert.ok(csvText.includes(row.id));const feature=exported.features.find(f=>f.id===row.id);assert.equal(feature.properties.count,row.count);assert.equal(feature.properties.rank,row.rank)}
  assert.equal(exported.metadata.to,dayInKorea(new Date()))
  await b.screenshot({path:resolve(folder,'officer-desktop.png'),fullPage:true})
- await a.getByRole('button',{name:'예시 경로',exact:true}).click();await a.locator('.route-option').first().waitFor({timeout:120000});await a.locator('.night-light-glow').waitFor({timeout:60000})
+ await a.getByRole('button',{name:'예시 경로',exact:true}).click();await a.locator('.route-option').first().waitFor({timeout:120000})
+ await a.getByRole('checkbox',{name:'가로등·보안등 위치',exact:true}).check()
+ const routeLampCount=await a.locator('.route-lamp').count()
+ if(await a.locator('.route-lamp[fill="#ffe09c"]').count())await a.locator('.night-light-glow').waitFor({timeout:60000})
+ else assert.equal(await a.locator('.night-light-glow').count(),0)
  const before=await a.locator('.low-lux-point').count()
  await a.getByRole('slider',{name:'조도 임계값 lx'}).fill('0.5')
  await a.locator('.route-option').nth(1).waitFor({timeout:60000})
  await a.locator('.route-option').nth(1).click();assert.equal(await a.locator('.alternate-route').count(),1)
- await a.locator('.night-light-glow').waitFor({timeout:60000})
+ if(await a.locator('.route-lamp[fill="#ffe09c"]').count())await a.locator('.night-light-glow').waitFor({timeout:60000})
+ else assert.equal(await a.locator('.night-light-glow').count(),0)
  await a.screenshot({path:resolve(folder,'civil-desktop.png'),fullPage:true})
  await a.getByRole('slider',{name:'조도 임계값 lx'}).fill('5')
  await a.getByText('유효한 밝기 우선 대체 경로가 없습니다.',{exact:false}).waitFor({timeout:60000})
+ // Select a short real road containing a known facility, using the existing GPS
+ // permission and real map click flow. The earlier city-hall route has no lamps
+ // within the strict route-membership tolerance, so both cases are checked.
+ await a.getByRole('button',{name:'경로 초기화',exact:true}).click()
+ for(const [i,at] of [lampFixture.snap.at-10,lampFixture.snap.at+10].entries()){
+  const point=edgePoint(lampFixture.snap.edge,at)
+  await contexts[0].setGeolocation({longitude:point[0],latitude:point[1],accuracy:2})
+  await a.waitForTimeout(300)
+  await a.waitForFunction(()=>{const g=[...document.querySelectorAll('.night-overlay g')].find(g=>g.querySelector('title')?.textContent.startsWith('현재 위치'));if(!g)return false;const p=g.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number),map=document.querySelector('.night-basemap');return Math.abs(p[0]-map.clientWidth/2)<8&&Math.abs(p[1]-map.clientHeight/2)<8})
+  await a.locator('.endpoint-choice').nth(i).click()
+  const position=await a.evaluate(()=>{const g=[...document.querySelectorAll('.night-overlay g')].find(g=>g.querySelector('title')?.textContent.startsWith('현재 위치'));return g.getAttribute('transform').match(/translate\(([-\d.]+) ([-\d.]+)\)/).slice(1).map(Number)})
+  await a.locator('.night-basemap').click({position:{x:position[0],y:position[1]}})
+  if(i===0)assert.equal(await a.locator('.route-lamp, .night-light-glow').count(),0)
+ }
+ await a.locator(`.route-lamp[data-lamp-id="${lampFixture.id}"]`).waitFor({timeout:60000})
+ await a.locator('.night-light-glow').waitFor({timeout:60000})
+ const positiveRouteLampCount=await a.locator('.route-lamp').count()
  for(const page of[a,b]){await page.setViewportSize({width:390,height:844});await page.screenshot({path:resolve(folder,page===a?'civil-mobile.png':'officer-mobile.png'),fullPage:true});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)}
+ await a.getByRole('button',{name:'경로 초기화',exact:true}).click()
+ assert.equal(await a.locator('.route-lamp, .night-light-glow').count(),0)
+ assert.equal(await a.getByRole('checkbox',{name:'가로등·보안등 위치',exact:true}).isDisabled(),true)
+ await a.locator('.night-basemap').click({position:{x:80,y:100}})
+ assert.equal(await a.locator('.route-lamp, .night-light-glow').count(),0,'one endpoint must not reveal lighting')
  assert.deepEqual(errors,[])
- console.log(JSON.stringify({result:'passed',checks:['real Kakao map and heat field','manual fallback and segment submit/delete','simulated GPS and absolute heading selection','two independent browsers share overlap counts','parallel road separation','request-id and browser-day deduplication','7/30/90 day queries','authenticated officer review','ranking/CSV/GeoJSON equality','actual-network brighter route changes with 0.5/5 lx','desktop/mobile overflow'],overlapCount:overlap.count,rankedIntervals:current.rows.length,periods,redPointsAt5Lux:before,artifacts:folder},null,2))
+ console.log(JSON.stringify({result:'passed',checks:['real Kakao map and route-only lighting','no facilities or glow before two endpoints or after reset','known on-route facility and glow appear after selection','manual fallback and segment submit/delete','simulated GPS and absolute heading selection','two independent browsers share overlap counts','parallel road separation','request-id and browser-day deduplication','7/30/90 day queries','authenticated officer review','ranking/CSV/GeoJSON equality','actual-network brighter route changes with 0.5/5 lx','desktop/mobile overflow'],routeLampCount,positiveRouteLampCount,overlapCount:overlap.count,rankedIntervals:current.rows.length,periods,redPointsAt5Lux:before,artifacts:folder},null,2))
 }finally{if(browser)await browser.close();child.kill()}

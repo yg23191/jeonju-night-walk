@@ -5,13 +5,32 @@ import type { Point } from '../src/gis.ts'
 import { RoadGraph, forwardAlley } from '../src/roadGraph.ts'
 import { aggregateReports, rankingCsv, rankingGeoJson, validateParts, recentQuery } from '../src/segmentReports.ts'
 import type { SegmentReport } from '../src/segmentReports.ts'
-import { IlluminationModel, lampLux } from '../src/illumination.ts'
+import { IlluminationModel, lampLux, lampsOnRoute } from '../src/illumination.ts'
 
 const origin:Point=[127.1358,35.8078], p=(x:number,y:number)=>fromOffset(origin,x,y)
 const graph=new RoadGraph({nodes:[p(0,0),p(100,0),p(0,5),p(100,5)],edges:[[0,1,0],[2,3,0]]})
 const query={from:'2026-11-06',to:'2026-12-05',binMeters:10}
 const report=(id:string,client:string,start:number,end:number,date='2026-12-05T03:00:00.000Z',edgeId='e0-1'):SegmentReport=>({id,client,reason:'dark',parts:[{edgeId,start,end}],createdAt:date})
 const at=(rows:ReturnType<typeof aggregateReports>,meter:number)=>rows.find(r=>r.start<=meter&&r.end>meter)
+
+test('route lamps stay hidden until a path exists and exclude parallel roads and untraversed road portions',()=>{
+  const lamps=[{id:'included',point:p(25,1),source:'fixture'},{id:'parallel',point:p(25,4),source:'fixture'},
+    {id:'past-end',point:p(80,0),source:'fixture'},{id:'far',point:p(25,-6),source:'fixture'}]
+  assert.deepEqual(lampsOnRoute(undefined,lamps,graph),[])
+  assert.deepEqual(lampsOnRoute([p(10,0)],lamps,graph),[])
+  assert.deepEqual(lampsOnRoute([p(10,0),p(40,0)],lamps,graph).map(l=>l.id),['included'])
+  assert.deepEqual(lampsOnRoute([p(40,0),p(10,0)],lamps,graph).map(l=>l.id),['included'])
+  assert.deepEqual(lampsOnRoute([p(60,0),p(90,0)],lamps,graph).map(l=>l.id),['past-end'])
+  assert.deepEqual(lampsOnRoute([],lamps,graph),[])
+})
+test('glow uses only selected lamp IDs, never outside lamps or unrelated measured values',()=>{
+  const lamps=[{id:'route',point:p(25,0),source:'fixture'},{id:'outside',point:p(75,0),source:'fixture'}]
+  const model=new IlluminationModel({network:graph.network,lamps,readings:[{point:p(75,0),lux:100,measuredAt:'2026-12-05T00:00:00Z',source:'meter'}],roads:[],buildings:[]})
+  assert.equal(model.glow(p(75,0),new Set(['route'])),null)
+  assert.equal(model.glow(p(25,0),new Set()),null)
+  assert.ok(model.glow(p(25,0),new Set(['route']))!>0)
+  assert.equal(model.value(p(75,0),graph.edges[0]).lux,100)
+})
 test('partial overlaps count only the actual common road interval, including sub-bin endpoints',()=>{
   const rows=aggregateReports(graph,[report('A','one',0,30),report('B','two',20,50)],query)
   assert.equal(at(rows,10)?.count,1);assert.equal(at(rows,25)?.count,2);assert.equal(at(rows,40)?.count,1)
