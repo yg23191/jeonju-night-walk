@@ -1,0 +1,135 @@
+/* GoRide reference palette. Layout and route calculations stay in their existing files. */
+.night-app {
+  --night-page: #f4f0e8;
+  --night-panel: #f8f5ee;
+  --night-card: #fff;
+  --night-ink: #14161b;
+  /* Slightly deeper than the reference grey for small text on the cream page. */
+  --night-grey: #686c73;
+  --night-line: rgba(20, 22, 27, .08);
+  --night-border: #d2cabe;
+  --night-accent: #f6b51e;
+  --night-accent-soft: #fdefc8;
+  --night-accent-ink: #765000;
+  --night-map-block: #ece6da;
+  --night-danger: #c53748;
+  --night-success: #42613b;
+  background: var(--night-page);
+  color: var(--night-ink);
+  color-scheme: light;
+}
+
+.night-header { border-color: var(--night-line); }
+.night-header b, .night-title h1, .night-welcome h1 { color: var(--night-ink); }
+.night-header small, .night-header span, .night-title p:last-child,
+.night-card label, .night-card details > summary, .night-card > summary,
+.night-muted, .inline-actions button, .place-results p, .threshold-value small,
+.slider-labels, .route-option dt, .own-report span, .night-layer-tools,
+.night-legend, .ranking-panel .section-title > span, .ranking-scroll th,
+.night-footer, .night-welcome > p:not(.night-eyebrow), .night-role-choices span,
+.night-role-choices small, .night-app .muted { color: var(--night-grey); }
+.night-eyebrow, .endpoint-choice > span, .night-app .text-button,
+.night-footer a, .night-app output { color: var(--night-accent-ink); }
+
+.night-card { background: var(--night-card); border-color: var(--night-line); }
+.night-header button, .own-report button, .night-app .pick,
+.night-app .routes button {
+  background: var(--night-card);
+  border-color: var(--night-border);
+  color: var(--night-ink);
+}
+.night-card input:not([type=checkbox]):not([type=range]),
+.night-card select, .night-card textarea {
+  background: var(--night-panel);
+  border-color: var(--night-border);
+  color: var(--night-ink);
+}
+.night-card input::placeholder, .night-card textarea::placeholder { color: var(--night-grey); }
+.night-app input[type=range], .night-app input[type=checkbox] { accent-color: var(--night-accent); }
+.night-app :is(button, select, input, textarea, summary):focus-visible {
+  outline-color: var(--night-accent-ink);
+}
+.connection, .night-notice, .night-app .notice {
+  color: var(--night-accent-ink);
+  border-color: var(--night-accent);
+  background: var(--night-accent-soft);
+}
+.connection.connected {
+  color: var(--night-success);
+  border-color: #c4d1b5;
+  background: #e1e6d3;
+}
+.endpoint-choice, .route-option {
+  color: var(--night-ink);
+  background: var(--night-panel);
+  border-color: var(--night-border);
+}
+.endpoint-choice.chosen { border-color: var(--night-accent); }
+.place-results { border-color: var(--night-border); }
+.place-results button {
+  background: var(--night-panel);
+  color: var(--night-ink);
+  border-color: var(--night-line);
+}
+.threshold-value { color: var(--night-ink); }
+.route-option.active, .night-app .pick.active, .night-app .routes button[aria-pressed=true] {
+  color: var(--night-ink);
+  border-color: var(--night-accent);
+  background: var(--night-accent-soft);
+  box-shadow: inset 3px 0 var(--night-accent);
+}
+.route-option dd, .night-app .routes button span + span { color: var(--night-ink); }
+.primary-action {
+  background: var(--night-accent);
+  color: var(--night-ink);
+  border-color: var(--night-accent);
+}
+.secondary-action {
+  background: var(--night-panel);
+  color: var(--night-ink);
+  border-color: var(--night-border);
+}
+.draft-editor, .own-report, .review-editor, .night-footer,
+.ranking-scroll th, .ranking-scroll td, .night-app .field-form fieldset,
+.night-app .survey-detail { border-color: var(--night-line); }
+.draft-editor b { color: var(--night-danger); }
+.ranking-scroll td, .ranking-scroll td button { color: var(--night-ink); }
+.ranking-scroll tr.selected { background: var(--night-accent-soft); }
+.ranking-scroll td small { color: var(--night-accent-ink); }
+.night-role-choices button {
+  border-color: var(--night-border);
+  background: var(--night-card);
+  color: var(--night-ink);
+}
+.night-role-choices button:hover, .place-results button:hover,
+.night-header button:hover, .secondary-action:hover {
+  background: var(--night-accent-soft);
+  border-color: var(--night-accent);
+}
+
+.night-map { background: var(--night-map-block); border-color: var(--night-border); }
+.night-dimmer { fill: var(--night-map-block); opacity: .22; }
+.night-map-caption, .night-map-footnote, .night-map-error,
+.night-zoom, .night-full-area {
+  background: rgba(248, 245, 238, .96);
+  color: var(--night-ink);
+  border-color: var(--night-border);
+}
+.night-map-caption span { color: var(--night-grey); }
+.night-zoom button { color: var(--night-ink); border-color: var(--night-line); }
+.active-night-route {
+  stroke: var(--night-accent);
+  filter: drop-shadow(0 0 1px rgba(20, 22, 27, .7));
+}
+.alternate-route polyline:first-child { stroke: var(--night-grey); }
+.night-overlay .map-hit:focus-visible polyline:last-child { stroke: var(--night-accent-ink); }
+.night-endpoint circle { fill: var(--night-ink); stroke: var(--night-accent); }
+.night-endpoint text { fill: var(--night-accent-soft); }
+.route-lamp { fill: var(--night-accent); stroke: var(--night-accent-ink); }
+.route-lamp[data-off=true] { fill: var(--night-danger); }
+.low-lux-point { fill: var(--night-danger); }
+.night-legend i { background: var(--night-accent); }
+.night-legend .legend-dash { background: none; border-color: var(--night-grey); }
+.night-legend .legend-yellow { background: var(--night-accent); box-shadow: 0 0 9px var(--night-accent); }
+.night-legend .legend-red { background: var(--night-danger); }
+.night-legend .legend-unknown { background: none; border-color: var(--night-grey); }

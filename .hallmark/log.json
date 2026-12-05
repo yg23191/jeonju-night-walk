@@ -1,0 +1,21 @@
+[
+  {
+    "date": "2026-12-05",
+    "mode": "redesign",
+    "depth": "full",
+    "scope": "app",
+    "theme": "brand",
+    "shape": "app screen",
+    "axes": "light/system-sans/warm",
+    "signature": "streetlamp light fills the viewport before role selection",
+    "entry": "src/hallmark/hallmark.css",
+    "nav": "existing destinations",
+    "imagery": "user-supplied streetlamp geometry and real map",
+    "sections": ["introduction", "role selection", "civil map", "public review"],
+    "waived": [],
+    "dismissed": ["3: streetlamp arm geometry", "49: selectable route summary"],
+    "sweep": {"floor": 0, "reflex": 0, "warnings": 0, "render": true, "keptLinks": "4/4", "keptHandlers": "5/5", "keptHeadings": "1/1"},
+    "review": "in-thread",
+    "prompt": "Show the streetlamp first, fill the screen with light, then open existing role selection while preserving content and app wiring."
+  }
+]

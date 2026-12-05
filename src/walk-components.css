@@ -1,0 +1,41 @@
+/* Components adapted from the supplied GoRide hero, CTA and booking sheet. */
+.walk-header.night-header { max-width: none; height: 88px; padding: 0 clamp(20px, 3.2vw, 56px); gap: 24px; }
+.walk-header b { display: flex; align-items: center; white-space: nowrap; }
+.walk-header .walk-brand-mark { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--night-accent); color: var(--night-ink); font-size: 25px; margin-right: 7px; }
+.walk-header nav { display: flex; gap: 6px; }
+.walk-header nav a { color: var(--night-grey); text-decoration: none; font-size: 12px; padding: 11px 13px; border-radius: 12px; }
+.walk-header nav a:hover, .walk-header nav a:focus-visible { background: var(--night-card); color: var(--night-ink); }
+.walk-header nav a:focus-visible { outline: 2px solid var(--night-accent-ink); outline-offset: 2px; }
+.walk-header .walk-switch { display: flex; align-items: center; gap: 14px; padding: 5px 5px 5px 16px; border: 0; border-radius: 13px; color: #fff; background: var(--night-ink); font-size: 11px; }
+.walk-switch i { display: grid; place-items: center; width: 33px; height: 33px; border-radius: 9px; background: var(--night-accent); color: var(--night-ink); font-size: 19px; font-style: normal; }
+.walk-header .walk-switch:hover { background: #303137; color: #fff; }
+.walk-switch i, .walk-arrow { transition: transform .25s ease; }
+.walk-switch:hover i, .walk-role:hover .walk-arrow { transform: translate(2px, -2px); }
+.walk-role.onboarding-role { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.walk-role-copy { display: grid; gap: 7px; min-width: 0; }
+.walk-role-copy small { display: block; }
+.walk-role-copy > span { font-size: 11px; line-height: 1.6; word-break: keep-all; overflow-wrap: break-word; }
+.walk-arrow { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border-radius: 12px; background: #f6b51e; color: #14161b; font-size: 25px; }
+.walk-sheet-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.walk-sheet-heading > span { color: var(--night-accent-ink); font-size: 25px; }
+.walk-route-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.walk-route-options .route-option { border-radius: 18px; padding: 20px; background: var(--night-panel); box-shadow: none; }
+.walk-route-options .route-option.active { background: var(--night-accent-soft); border-color: var(--night-accent); box-shadow: inset 0 -3px var(--night-accent); }
+.walk-route-options .route-option > strong { display: grid; gap: 10px; }
+.walk-route-options .walk-route-name { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 15px; font-weight: 600; }
+.walk-route-name i { display: grid; place-items: center; width: 25px; height: 25px; border: 1px solid var(--night-border); border-radius: 50%; color: var(--night-grey); font-style: normal; }
+.route-option.active .walk-route-name i { background: var(--night-ink); color: var(--night-accent); border-color: var(--night-ink); }
+@media(max-width:1180px) { .walk-header nav { display: none; } }
+@media(max-width:740px) {
+  .walk-header.night-header { height: 74px; padding: 0 16px; gap: 12px; }
+  .walk-header small, .walk-header > div > span { display: none; }
+  .walk-header .walk-switch { font-size: 10px; padding-left: 10px; gap: 8px; }
+  .walk-switch i { width: 28px; height: 28px; font-size: 17px; }
+  .walk-header .walk-brand-mark { width: 28px; height: 28px; font-size: 22px; margin-right: 4px; }
+  .walk-route-options { gap: 10px; }
+  .walk-route-options .route-option { padding: 13px; }
+  .walk-route-options .walk-route-name { font-size: 13px; }
+  .walk-route-name i { width: 20px; height: 20px; }
+}
+@media(max-width:380px) { .walk-route-options { grid-template-columns: 1fr; } }
+@media(prefers-reduced-motion:reduce) { .walk-switch i, .walk-arrow { transition: none; } .walk-switch:hover i, .walk-role:hover .walk-arrow { transform: none; } }

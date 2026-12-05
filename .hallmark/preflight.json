@@ -1,0 +1,14 @@
+{
+  "date": "2026-12-05",
+  "scope": "app",
+  "mode": "redesign",
+  "theme": "brand",
+  "reference": "https://github.com/Nutlope/hallmark",
+  "referenceCommit": "04977e15f3dfd6ee4b74c887dac3eb52665d6c92",
+  "signals": ["src/NightWalkApp.tsx:45", "src/night-theme.css:2", "src/NightOnboarding.tsx:8", "package.json:5"],
+  "preserved": ["existing working-tree edits", "cream and yellow palette", "all existing copy", "civil and public roles", "walking network and Kakao map", "routing, reporting, review and exports"],
+  "introduced": ["standalone automatic streetlamp introduction", "solid full-viewport light frame before selection", "token-based app styling and row-based role actions"],
+  "material": {"real": ["existing app", "user-supplied streetlamp HTML", "Wansan walking network"], "absent": ["invented metrics", "testimonials", "stock photos"]},
+  "dirtyTreeHandling": "Preserved the user's ongoing local changes without committing or stashing them, following the active local-only scope.",
+  "review": "Screenshots reviewed in-thread under the Codex harness branch; no independent reviewer claimed."
+}
