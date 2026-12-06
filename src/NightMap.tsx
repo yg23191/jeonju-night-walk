@@ -20,7 +20,7 @@ interface Props {
   graph?: RoadGraph; draft:RoadPart[]; manual:boolean; aggregates:SegmentAggregate[]; selectedRow?:string; onRow:(id:string)=>void
   location?:Point; heading?:number; heat:(points:Point[],lampIds:string[])=>Promise<(number|null)[]>; heatReady:boolean; crime?:CrimeImage
   points:{point:Point;count:number}[]; survey:SurveyData; showSurvey:boolean; focus?:Point[]; officer:boolean
-  lamps:ModelLamp[]; showLamps:boolean
+  lamps:ModelLamp[]; showLamps:boolean; showAllLamps?:boolean
 }
 export function NightMap(props:Props) {
   const container=useRef<HTMLDivElement>(null),[instance,setInstance]=useState<MapInstance>(),[viewport,setViewport]=useState({width:1000,height:680}),[version,setVersion]=useState(0)
@@ -104,7 +104,7 @@ export function NightMap(props:Props) {
       {surveyLines.map(({road,line:part},i)=><polyline key={`${road.id}-${i}`} points={line(part)} fill="none" stroke="#c1eeed" strokeWidth="5" strokeOpacity=".55"><title>{road.name} · {props.survey.date} 현장 조사</title></polyline>)}
       {selectedRoute?.samples.filter(s=>s.lux!==null&&s.lux<props.threshold).map((sample,i)=>{const[x,y]=project(sample.point);return <circle className="low-lux-point map-sample" key={i} cx={x} cy={y} r="2.3" fill="#ff596e" onClick={()=>props.onPoint(sample.point)}><title>{sample.lux!.toFixed(2)} lx · {sample.kind==='measured'?'실측':'추정'}{sample.measuredAt?` · ${sample.measuredAt}`:''}{sample.source?` · ${sample.source}`:''}</title></circle>})}
       {selectedRoute?.samples.filter(s=>s.lux===null).map((sample,i)=>{const[x,y]=project(sample.point);return <circle className="map-sample" key={i} cx={x} cy={y} r="1.8" fill="none" stroke="#98a8ba" strokeWidth="1" onClick={()=>props.onPoint(sample.point)}><title>자료 부족</title></circle>})}
-      {props.showLamps&&routeLamps.filter(l=>visible(l.point)).map(l=>{const[x,y]=project(l.point);return <circle className="map-sample route-lamp" key={l.id} data-lamp-id={l.id} data-off={Boolean(l.off)} cx={x} cy={y} r={l.off?3:2} fill={l.off?'#ff8a8a':'#ffe09c'} stroke="#2a2832" strokeWidth="1" onClick={()=>props.onPoint(l.point)}><title>{l.source} · {l.off?'조사 당시 소등':l.underLux!==undefined?`등 아래 실측 ${l.underLux} lx`:'좌표 자료 · 광도 300 cd, 높이 6 m 가정 · 현재 상태 미확인'}</title></circle>})}
+      {props.showLamps&&(props.showAllLamps?props.lamps:routeLamps).filter(l=>visible(l.point)).map(l=>{const[x,y]=project(l.point);return <circle className="map-sample route-lamp" key={l.id} data-lamp-id={l.id} data-off={Boolean(l.off)} cx={x} cy={y} r={l.off?3:2.8} fill={l.off?'#ff8a8a':'#ffe09c'} stroke="#2a2832" strokeWidth="1" onClick={()=>props.onPoint(l.point)}><title>{l.source} · {l.off?'조사 당시 소등':l.underLux!==undefined?`등 아래 실측 ${l.underLux} lx`:'좌표 자료 · 광도 300 cd, 높이 6 m 가정 · 현재 상태 미확인'}</title></circle>})}
       {props.points.filter(p=>visible(p.point)).map((report,i)=>{const[x,y]=project(report.point);return <g key={i}><circle cx={x} cy={y} r="6" fill="none" stroke="#cd98f0" strokeWidth="2"/><title>기존 점 제보 {report.count}회 · 20 m 좌표 격자 · 기간 미상</title></g>})}
       {props.graph&&props.draft.map((part,i)=><polyline className="draft-report-part" key={i} points={line(props.graph!.line(part))} fill="none" stroke="#ff5b71" strokeWidth="9" strokeOpacity=".5" strokeLinecap="round"/>)}
       {([['출발',props.from],['도착',props.to]] as const).map(([label,point])=>{if(!point)return null;const[x,y]=project(point);return <g className="night-endpoint" key={label} transform={`translate(${x} ${y})`}><circle r="14" fill="#0c2834" stroke="#6be0cb" strokeWidth="2"/><text textAnchor="middle" dominantBaseline="central" fill="#d2fff3" fontSize="10">{label}</text></g>})}
@@ -113,6 +113,6 @@ export function NightMap(props:Props) {
     <div className="night-map-caption">JEONJU <span>완산구 · 카카오 지도</span></div>
     {instance&&<><ChipButton className="night-full-area" onClick={()=>{const bounds=new instance.maps.LatLngBounds();bounds.extend(new instance.maps.LatLng(wansanBounds[1],wansanBounds[0]));bounds.extend(new instance.maps.LatLng(wansanBounds[3],wansanBounds[2]));instance.map.setBounds(bounds,30)}}>완산구 전체 보기</ChipButton><div className="night-zoom"><ChipButton aria-label="지도 확대" onClick={()=>instance.map.setLevel(instance.map.getLevel()-1)}>+</ChipButton><ChipButton aria-label="지도 축소" onClick={()=>instance.map.setLevel(instance.map.getLevel()+1)}>−</ChipButton></div></>}
     {!instance&&<div className="night-map-error" role="status">{error||'카카오 실제 지도 불러오는 중…'}</div>}
-    <span className="night-map-footnote">{selectedRoute?'선택 경로의 조명만 표시합니다. 노란빛·빨간 점은 실측 또는 모델 기준입니다.':'출발·도착점을 정하면 경로와 포함된 조명만 표시합니다.'}</span>
+    <span className="night-map-footnote">{props.showAllLamps?'현재 화면의 조명 좌표를 표시합니다. 노란빛은 선택 경로의 조도 추정입니다.':selectedRoute?'선택 경로에 연결된 5 m 이내 조명을 표시합니다.':'출발·도착점을 정하거나 경로 밖 조명 표시를 켜세요.'}</span>
   </div>
 }
