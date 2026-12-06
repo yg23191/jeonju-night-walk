@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { coverage, lamps, loadLamps, world } from '../src/data.ts'
-import { containsDisk, distance, sampleLine } from '../src/gis.ts'
-import { analyze, classify, estimate, summarize } from '../src/light.ts'
-import { demoRoutes } from '../src/routes.ts'
-import { inWansan } from '../src/wansan.ts'
-import { findWalkingPath } from '../src/walkingNetwork.ts'
-import { simulateRouteLighting } from '../src/routeLighting.ts'
-import { placeLabel } from '../src/locationData.ts'
-import { reportCell, reportCellKey } from '../src/reportLocations.ts'
-import { defaultFieldRules, fieldCsv, mergeFieldReadings, readFieldCsv, readFieldCsvBytes, summarizeFieldReadings } from '../src/fieldMeasurements.ts'
+import { distance, sampleLine, fromOffset } from '../src/lib/gis.ts'
+import { inWansan } from '../src/lib/wansan.ts'
+import { findWalkingPath } from '../src/lib/walkingNetwork.ts'
+import { placeLabel } from '../src/lib/locationData.ts'
+import { reportCell, reportCellKey } from '../src/lib/reportLocations.ts'
+import { defaultFieldRules, fieldCsv, mergeFieldReadings, readFieldCsv, readFieldCsvBytes, summarizeFieldReadings } from '../src/lib/fieldMeasurements.ts'
 
 test('field CSV imports Korean site names in UTF-8 and Windows Korean encoding', () => {
   const prefix = 'id,longitude,latitude,lux,measured_at,site_name\r\nWS-01,127.1468,35.8244,3,2026-11-26T20:00:00+09:00,'
@@ -97,16 +93,10 @@ test('the example can be routed through the Wansan-gu walking network', () => {
   const route = findWalkingPath(network,[127.147983,35.824229],[127.149739,35.815119])
   assert.ok(route && route.meters > 800 && route.line.length > 3)
   assert.ok(route.line.every(inWansan))
-  const lighting = simulateRouteLighting(route.line)
-  assert.ok(lighting && lighting.lamps.length > 0 && lighting.low.length > 0)
-  assert.ok(lighting.low.every(sample => sample.lux !== null && sample.lux < 5 && inWansan(sample.point)))
-  assert.ok(lighting.lamps.every(inWansan))
-  assert.ok(lighting.lowMeters > 0 && lighting.lowMeters < route.meters)
-  assert.ok(lighting.segments.every(segment => segment.end > segment.start && segment.line.length >= 2))
-  assert.ok(Math.abs(lighting.segments.reduce((total, segment) => total + segment.end - segment.start, 0) - lighting.lowMeters) < 1e-6)
-  assert.equal(simulateRouteLighting([route.line[0], route.line[0]]), undefined)
   assert.equal(findWalkingPath(network,[126.978,37.566],[127.15015,35.81613]),undefined)
 })
+
+const world=(x:number,y:number)=>fromOffset([127.1358,35.8078],x,y)
 
 test('5 m sampling follows a bend and includes both exact endpoints', () => {
   const a = world(-120, 0), b = world(-108, 0), c = world(-108, 11)
@@ -118,53 +108,5 @@ test('5 m sampling follows a bend and includes both exact endpoints', () => {
   assert.ok(length > 22.9 && length < 23.1)
   assert.equal(midpoints.length,samples.length-1)
   assert.ok(distance(samples[3].point,b) < 3.1)
-})
-
-test('a 300 cd lamp at 6 m gives 8.33 lx directly below and less farther away', () => {
-  const point = world(0,0), lamp = {id:'a',source:'test',point}
-  const near = estimate({point,meters:0},[lamp],coverage)
-  const far = estimate({point:world(15,0),meters:15},[lamp],coverage)
-  assert.ok(Math.abs(near.lux! - 8.33333333) < 0.000001)
-  assert.ok(far.lux! > 0 && far.lux! < near.lux!)
-})
-
-test('coverage is checked for the full disk and zero-lamp samples are distinct', () => {
-  const point = world(0,0), edge = world(150,0)
-  assert.ok(containsDisk(edge,coverage,0))
-  assert.equal(containsDisk(edge,coverage,40),false)
-  assert.equal(estimate({point:edge,meters:0},[],coverage).lux,null)
-  assert.deepEqual(estimate({point,meters:0},[],coverage),{point,meters:0,lux:0,count:0})
-  assert.equal(estimate({point,meters:0},[{id:'a',source:'test',point,status:'broken'}],coverage).count,0)
-})
-
-test('strict threshold changes classification without recalculating estimates', () => {
-  const sample = {point:world(0,0),meters:0,lux:5,count:1}
-  assert.equal(classify(sample,5),'lit')
-  assert.equal(classify(sample,6),'low')
-  assert.equal(classify({...sample,lux:null},6),'unknown')
-})
-
-test('route summaries partition the distance, keep the tail and change by threshold', () => {
-  const routes = demoRoutes('park','library')
-  const first = analyze(routes[0].line,lamps,coverage)
-  const second = analyze(routes[1].line,lamps,coverage)
-  const summary = summarize(first,5)
-  assert.ok(summary.low > 0 && summary.unknown > 0)
-  assert.ok(Math.abs(summary.analyzed + summary.unknown - first.length) < 1e-6)
-  assert.ok(summarize(first,12).low >= summary.low)
-  assert.notDeepEqual(first.samples,second.samples)
-  assert.deepEqual(demoRoutes('library','park')[0].line,[...routes[0].line].reverse())
-  assert.equal(demoRoutes('park','hall').length,1)
-  assert.equal(demoRoutes('library','hall').length,0)
-})
-
-test('lamp loader keeps latest valid record and discards malformed coordinates', () => {
-  const feature = (point: unknown, updated_at: string) => ({
-    geometry: {type:'Point',coordinates:point}, properties: {id:'a',source:'test',updated_at}
-  })
-  const [lamp] = loadLamps({type:'FeatureCollection',features:[
-    feature(world(0,0),'2025-01-01'),feature(world(10,0),'2024-01-01'),feature([300,0],'2026-01-01')
-  ]})
-  assert.deepEqual(lamp.point,world(0,0))
 })
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { safemapTile } from '../server/safemap.mjs'
-import { wansanBounds } from '../src/wansan.ts'
+import { wansanBounds } from '../src/lib/wansan.ts'
 
 const bbox = wansanBounds.join(',')
 const params = () => new URLSearchParams({ bbox, width: '512', height: '256' })

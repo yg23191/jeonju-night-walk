@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { fromOffset } from '../src/gis.ts'
-import type { Point } from '../src/gis.ts'
-import { calculateSurvey, surveyCsv, surveyDefaults, surveyLightContribution, validateSurvey } from '../src/surveyLighting.ts'
+import { fromOffset } from '../src/lib/gis.ts'
+import type { Point } from '../src/lib/gis.ts'
+import { calculateSurvey, surveyCsv, surveyDefaults, surveyLightContribution, validateSurvey } from '../src/lib/surveyLighting.ts'
 
 const anchor: Point = [127.1358, 35.8078]
 const inMeters = (x: number, y: number) => fromOffset(anchor, x, y)
@@ -37,7 +37,7 @@ test('roadview limit affects estimates, leaving observed road and lamp measureme
 })
 
 test('all ten PDF images contribute to the validated dataset and measured ranges preserve both readings', () => {
-  const data = validateSurvey(JSON.parse(readFileSync(new URL('../src/yongmeori-survey.json', import.meta.url), 'utf8')))
+  const data = validateSurvey(JSON.parse(readFileSync(new URL('../src/data/yongmeori-survey.json', import.meta.url), 'utf8')))
   const all = [...data.roads, ...data.lights, ...data.readings].map(row => row.source).join(' · ')
   for (let page = 1; page <= 5; page++) {
     for (const side of ['위', '아래']) assert.ok(all.includes(`${page}쪽 ${side}`))

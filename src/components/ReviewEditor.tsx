@@ -1,0 +1,15 @@
+import { useState } from 'react'
+import { ChipButton } from './ChipControls.tsx'
+import { segmentRequest } from '../lib/segmentClient.ts'
+import { actionTypes, reviewStates } from '../lib/segmentReports.ts'
+import type { SegmentAggregate } from '../lib/segmentReports.ts'
+import { formatDate as dateLabel, toDateInput as toInput } from '../lib/format.ts'
+
+export function ReviewEditor({row,session,onSaved,onError}:{row:SegmentAggregate;session?:{token:string};onSaved:()=>Promise<void>;onError:(error:unknown)=>void}) {
+  const [status,setStatus]=useState(row.review?.status??'미검토'),[action,setAction]=useState(row.review?.action??''),[note,setNote]=useState(row.review?.note??'')
+  const [lux,setLux]=useState(row.review?.lux?.toString()??''),[measuredAt,setMeasuredAt]=useState(toInput(row.review?.measuredAt??'')),[lightStatus,setLightStatus]=useState(row.review?.lightStatus??'unknown'),[confirmedAt,setConfirmedAt]=useState(toInput(row.review?.confirmedAt??'')),[busy,setBusy]=useState(false)
+  return <form className="review-editor" onSubmit={async e=>{e.preventDefault();if(!session||busy)return;setBusy(true);try{await segmentRequest('reviews','PUT',{unitId:row.unitId,status,action,note,lux:lux===''?null:Number(lux),measuredAt:measuredAt?measuredAt+':00+09:00':'',lightStatus,confirmedAt:confirmedAt?confirmedAt+':00+09:00':'',expectedVersion:row.review?.version??0},session.token);await onSaved()}catch(error){onError(error)}finally{setBusy(false)}}}>
+    <p className="night-muted">검토는 같은 도로의 {row.unitId.split(':')[1]} m 집계 단위에 연결됩니다. 현재 상태: {row.review?.status||'미검토'}{row.review?` · ${row.review.officer} · ${dateLabel(row.review.updatedAt)}`:''}</p>
+    <fieldset disabled={!session||busy}><label>검토 상태<select aria-label="검토 상태" value={status} onChange={e=>setStatus(e.target.value as typeof status)}>{reviewStates.map(s=><option key={s}>{s}</option>)}</select></label><label>조치 구분<select aria-label="조치 구분" value={action} onChange={e=>setAction(e.target.value)}><option value="">선택 안 함</option>{actionTypes.map(a=><option key={a}>{a}</option>)}</select></label><label>조치 내용<textarea maxLength={2000} value={note} onChange={e=>setNote(e.target.value)}/></label><div className="review-grid"><label>실측 조도 lx<input type="number" min="0" max="200000" step="0.01" value={lux} onChange={e=>setLux(e.target.value)}/></label><label>측정일시 · 한국 시간<input type="datetime-local" required={lux!==''} value={measuredAt} onChange={e=>setMeasuredAt(e.target.value)}/></label><label>시설 상태<select aria-label="시설 상태" value={lightStatus} onChange={e=>setLightStatus(e.target.value as typeof lightStatus)}><option value="unknown">자료 미확인</option><option value="on">점등 확인</option><option value="off">소등 관찰</option><option value="broken">고장 확인</option></select></label><label>확인일시 · 한국 시간<input type="datetime-local" required={lightStatus!=='unknown'} value={confirmedAt} onChange={e=>setConfirmedAt(e.target.value)}/></label></div><ChipButton className="primary-action" type="submit">{busy?'저장 중…':'검토·조치 저장'}</ChipButton></fieldset>{!session&&<p className="night-muted">담당자 로그인 후 수정할 수 있습니다.</p>}
+  </form>
+}

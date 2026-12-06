@@ -8,16 +8,18 @@
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "test:e2e": "node scripts/browser-check.mjs",
-    "test:onboarding": "node scripts/onboarding-check.mjs"
+    "test:onboarding": "node scripts/onboarding-check.mjs",
+    "test:layout": "node scripts/layout-check.mjs",
+    "check:safemap": "node scripts/safemap-check.mjs",
+    "test:crime-routing": "node scripts/crime-routing-check.mjs",
+    "test:ui": "node scripts/ui-check.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",
-    "leaflet": "^1.9.4",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@types/leaflet": "^1.9.21",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "playwright": "^1.65.2",

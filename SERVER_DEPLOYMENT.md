@@ -18,6 +18,8 @@ npm.cmd run serve
 
 Vite의 `/api/community` 요청은 기본 `127.0.0.1:8787` 공유 서버로 프록시합니다. 서버가 없으면 구간 제보 저장과 담당자 수정은 비활성화되고 미연결 상태를 표시합니다. 점 제보의 기존 로컬 저장·조회는 유지합니다. 카카오 개발자 설정에는 `http://127.0.0.1:5173`, 필요한 다른 로컬 주소와 실제 공개 도메인을 등록합니다.
 
+기존 서버를 유지하면서 다른 포트에서 실행하려면 `.env.local`의 `PORT`와 `COMMUNITY_DEV_API_TARGET`을 맞춥니다. 예: `PORT=8788`, `COMMUNITY_DEV_API_TARGET=http://127.0.0.1:8788`. 이 프록시 설정은 로컬 개발 서버에만 적용되며 공개 배포 주소는 `VITE_COMMUNITY_API_URL`로 별도 설정합니다.
+
 `.env.local`에 `OFFICER_USERNAME`과 16자 이상의 `OFFICER_PASSWORD`를 설정하고 서버를 재시작하면 담당자 로그인을 사용할 수 있습니다. 비밀번호를 설정하지 않으면 담당자 인증은 닫힌 상태입니다. 설정·토큰을 커밋하거나 Vite 변수로 만들지 않습니다. `OFFICER_PASSWORD_SCRYPT`가 있으면 일반 비밀번호 대신 `32자리 hex salt:128자리 hex scrypt 결과`를 확인합니다. scrypt는 Node `scryptSync(password,salt,64)` 형식입니다.
 
 현재는 서버 관리자가 지정한 담당자 계정 1개를 지원합니다. 8시간짜리 난수 Bearer 세션을 발급하고 브라우저 메모리와 서버 메모리에만 보관합니다. 로그아웃·만료·서버 재시작 후에는 다시 로그인합니다. 공개 열람과 담당자 수정 권한은 서버에서 구분하며 계정/비밀번호 로그인 시도와 일반 변경 요청에는 별도 제한을 둡니다. 여러 담당자의 개별 계정과 조직 SSO는 별도 확장 범위입니다.
@@ -46,6 +48,14 @@ Caddy가 HTTPS를 제공하고 API 컨테이너는 외부로 직접 노출하지
 GitHub Pages는 정적 파일만 실행하므로 SQLite 서버를 그 안에서 실행할 수 없습니다. 위와 같이 별도 HTTPS 서버를 운영하고 저장소 Actions 변수 `VITE_COMMUNITY_API_URL`을 실제 API 원본으로 설정한 다음 다시 빌드·배포합니다. 경로 `/api/community`를 붙이지 않은 원본 주소를 넣습니다. 서버 `COMMUNITY_ALLOWED_ORIGIN`에는 `https://yg23191.github.io`를 등록합니다. 기존 Actions 변수 `VITE_KAKAO_MAP_JS_KEY`를 계속 사용합니다.
 
 `VITE_*`는 빌드 시 브라우저에 공개됩니다. 담당자 비밀번호·SafeMap 키·시설 API 키를 `VITE_*`로 만들지 않습니다. 서버 주소만 설정하고 서버가 내려가 있으면 공유 기능은 미연결로 표시되며 성공으로 위장하지 않습니다.
+
+## 생활안전지도 범죄주의구간 연결 확인
+
+공식 서비스는 [범죄주의구간(전체)](https://www.safemap.go.kr/opna/data/dataViewRenew.do?objtId=205)이며 `IF_0087_WMS`를 서버에서 호출합니다. 발급된 키는 로컬 `.env.local`의 `SAFEMAP_SERVICE_KEY`에, 공개 서버에서는 `.env.server`의 같은 이름에 설정합니다. 키 발급은 [공식 인증키 발급 화면](https://www.safemap.go.kr/opna/crtfc/keyAgreeRenew.do)을 사용합니다. 키는 브라우저용 `VITE_*` 변수나 채팅에 넣지 않습니다.
+
+`npm.cmd run check:safemap`은 실행 앱과 같은 프록시 함수로 실제 완산구 일부의 512×512 PNG를 요청하고 `test-results/safemap/wansan-crime-map.png`에 저장합니다. 키 누락·응답 오류·잘못된 이미지 크기는 실패로 보고하며 키와 인증 쿼리는 출력하지 않습니다. 이 명령의 성공은 이미지 응답을 확인한 것이며 지도 위치 정합성은 실제 화면에서도 확인해야 합니다.
+
+키 설정 후 Node 공유 서버를 재시작하고 앱을 새로고침합니다. `GET /api/community/settings`의 `safemap`이 `true`이면 화면의 `공식 범죄주의구간`을 켤 수 있습니다. 지도 이동·확대 시 보이는 완산구 범위를 다시 요청합니다. 실제 응답이 실패하면 지도 오류를 안내합니다. 공개 사이트에서는 별도 HTTPS API 서버와 `VITE_COMMUNITY_API_URL` 연결도 필요합니다.
 
 ## API
 

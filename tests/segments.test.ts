@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fromOffset, distance } from '../src/gis.ts'
-import type { Point } from '../src/gis.ts'
-import { RoadGraph, forwardAlley } from '../src/roadGraph.ts'
-import { aggregateReports, rankingCsv, rankingGeoJson, validateParts, recentQuery } from '../src/segmentReports.ts'
-import type { SegmentReport } from '../src/segmentReports.ts'
-import { IlluminationModel, lampLux, lampsOnRoute } from '../src/illumination.ts'
+import { fromOffset, distance } from '../src/lib/gis.ts'
+import type { Point } from '../src/lib/gis.ts'
+import { RoadGraph, forwardAlley } from '../src/lib/roadGraph.ts'
+import { aggregateReports, rankingCsv, rankingGeoJson, validateParts, recentQuery } from '../src/lib/segmentReports.ts'
+import type { SegmentReport } from '../src/lib/segmentReports.ts'
+import { IlluminationModel, lampLux, lampsOnRoute } from '../src/lib/illumination.ts'
 
 const origin:Point=[127.1358,35.8078], p=(x:number,y:number)=>fromOffset(origin,x,y)
 const graph=new RoadGraph({nodes:[p(0,0),p(100,0),p(0,5),p(100,5)],edges:[[0,1,0],[2,3,0]]})
@@ -118,7 +118,7 @@ test('whole-road measurements apply only to the matched portion, and timestamps 
 })
 test('building obstruction and a shared-vertex corner attenuate actual model contributions to five percent',()=>{
   const lamp={id:'L',point:p(0,0),source:'coordinates'},ring=[p(4,-3),p(6,-3),p(6,3),p(4,3),p(4,-3)]
-  const building=[[ring[0][0],ring[0][1],ring[2][0],ring[2][1]],[[ring]]] as import('../src/locationData.ts').Building
+  const building=[[ring[0][0],ring[0][1],ring[2][0],ring[2][1]],[[ring]]] as import('../src/lib/locationData.ts').Building
   const model=new IlluminationModel({network:graph.network,lamps:[lamp],readings:[],roads:[],buildings:[building]})
   assert.ok(Math.abs(model.value(p(10,0),graph.edges[0]).lux!-lampLux(lamp,distance(lamp.point,p(10,0)),true))<1e-9)
   const cornerNetwork={nodes:[p(0,0),p(20,0),p(20,20)],edges:[[0,1,0],[1,2,0]] as [number,number,number][]},cornerLamp={...lamp,point:p(10,0)}

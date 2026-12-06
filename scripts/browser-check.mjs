@@ -5,10 +5,10 @@ import { resolve } from 'node:path'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { RoadGraph, edgePoint, projectEdge, forwardAlley, NETWORK_VERSION } from '../src/roadGraph.ts'
-import { offset, distance } from '../src/gis.ts'
-import { inWansan } from '../src/wansan.ts'
-import { dayInKorea } from '../src/segmentReports.ts'
+import { RoadGraph, edgePoint, projectEdge, forwardAlley, NETWORK_VERSION } from '../src/lib/roadGraph.ts'
+import { offset, distance } from '../src/lib/gis.ts'
+import { inWansan } from '../src/lib/wansan.ts'
+import { dayInKorea } from '../src/lib/segmentReports.ts'
 
 const base=process.env.E2E_BASE_URL||'http://127.0.0.1:5173',folder=resolve('test-results/night-browser')
 mkdirSync(folder,{recursive:true})
@@ -23,7 +23,7 @@ for(const edge of candidates){
 }
 assert.ok(fixture&&parallel,'actual network fixtures')
 const lampPoints=JSON.parse(readFileSync('public/data/wansan-jeonju-security-lights.json','utf8')).points
-const surveyLights=JSON.parse(readFileSync('src/yongmeori-survey.json','utf8')).lights
+const surveyLights=JSON.parse(readFileSync('src/data/yongmeori-survey.json','utf8')).lights
 let lampFixture
 for(const [index,point] of lampPoints.entries()){
  const snap=graph.nearest(point,4)
@@ -50,8 +50,24 @@ try{
  for(const page of[a,b])page.on('pageerror',error=>errors.push(error.message))
  await a.goto(base,{waitUntil:'networkidle'});await a.getByRole('button',{name:/귀갓길 찾기/}).click()
  await a.locator('.night-overlay').waitFor({timeout:25000})
+ const crimeLayer=a.getByRole('checkbox',{name:/공식 범죄주의구간/})
+ if(await crimeLayer.isEnabled())await crimeLayer.uncheck()
+ assert.equal(await a.getByRole('checkbox',{name:'경로 밖 조명도 표시',exact:true}).count(),0,'civil viewers cannot enable surrounding facilities')
+ assert.equal(await a.locator('.route-lamp, .night-light-glow').count(),0,'civil viewers see lighting only after choosing a route')
+ const roleSwitch=a.getByRole('switch',{name:'공공 사용자 모드',exact:true})
+ await roleSwitch.check()
+ await a.locator('.route-lamp').first().waitFor({timeout:30000})
+ assert.equal(await a.locator('.night-light-glow').count(),0,'public facility coordinates do not imply route illumination')
+ const lampsLayer=a.getByRole('checkbox',{name:'가로등·보안등 위치',exact:true})
+ await lampsLayer.uncheck()
+ assert.equal(await a.locator('.route-lamp').count(),0)
+ await lampsLayer.check()
+ await a.locator('.route-lamp').first().waitFor()
+ await roleSwitch.uncheck()
  assert.equal(await a.locator('.route-lamp, .night-light-glow').count(),0)
- assert.equal(await a.getByRole('checkbox',{name:'가로등·보안등 위치',exact:true}).isDisabled(),true)
+ assert.equal(await lampsLayer.isEnabled(),true)
+ assert.equal(await a.locator('.report-card').count(),0)
+ await a.getByRole('button',{name:'어두운 길 제보 열기',exact:true}).click()
  await a.getByRole('button',{name:'앞쪽 길이 어두워요',exact:true}).click()
  assert.match(await a.locator('.report-card').innerText(),/시작점을 선택/)
  await a.getByRole('button',{name:'내 위치·방향 사용',exact:true}).click()
@@ -76,12 +92,14 @@ try{
  await a.getByRole('button',{name:'앞쪽 길이 어두워요',exact:true}).click()
  await a.locator('.draft-editor').waitFor()
  await a.getByRole('button',{name:'취소',exact:true}).click()
+ await a.getByRole('button',{name:'어두운 길 제보 닫기',exact:true}).click()
  const browserApi=async(page,path,method='GET',body)=>page.evaluate(async({path,method,body})=>{
   const credential=localStorage.getItem('wansan-report-client-v2')
   const response=await fetch('/api/community/'+path,{method,headers:{'Content-Type':'application/json','X-Report-Client':credential},...(body?{body:JSON.stringify(body)}:{})})
   return{status:response.status,body:await response.json()}
  },{path,method,body})
- await b.goto(base,{waitUntil:'networkidle'});await b.getByRole('button',{name:/우선 검토 지도/}).click();await b.locator('.connection.connected').waitFor()
+ await b.goto(base,{waitUntil:'networkidle'});await b.getByRole('button',{name:/우선 검토 지도/}).click()
+ await b.waitForFunction(el=>!el.disabled,await b.getByRole('button',{name:'CSV 내보내기',exact:true}).elementHandle())
  const report=(id,start,end,edge=fixture)=>({id,networkVersion:NETWORK_VERSION,reason:'dark',parts:[{edgeId:edge.id,start,end}]})
  const idA=randomUUID(),idB=randomUUID(),idSame=randomUUID(),idParallel=randomUUID()
  assert.equal((await browserApi(a,'segments','POST',report(idA,0,30))).status,200)
@@ -159,9 +177,9 @@ try{
  }
  await a.getByRole('button',{name:'경로 초기화',exact:true}).click()
  assert.equal(await a.locator('.route-lamp, .night-light-glow').count(),0)
- assert.equal(await a.getByRole('checkbox',{name:'가로등·보안등 위치',exact:true}).isDisabled(),true)
+ assert.equal(await lampsLayer.isEnabled(),true)
  await a.locator('.night-basemap').click({position:{x:80,y:100}})
  assert.equal(await a.locator('.route-lamp, .night-light-glow').count(),0,'one endpoint must not reveal lighting')
  assert.deepEqual(errors,[])
- console.log(JSON.stringify({result:'passed',checks:['real Kakao map and route-only lighting','no facilities or glow before two endpoints or after reset','known on-route facility and glow appear after selection','manual fallback and segment submit/delete','simulated GPS and absolute heading selection','two independent browsers share overlap counts','parallel road separation','request-id and browser-day deduplication','7/30/90 day queries','authenticated officer review','ranking/CSV/GeoJSON equality','actual-network brighter route changes with 0.5/5 lx','desktop/mobile overflow'],routeLampCount,positiveRouteLampCount,overlapCount:overlap.count,rankedIntervals:current.rows.length,periods,redPointsAt5Lux:before,artifacts:folder},null,2))
+ console.log(JSON.stringify({result:'passed',checks:['only public viewers see surrounding facilities before route selection','civil viewers see only route facilities','glow requires a selected route','known on-route facility and glow appear after selection','siren opens shared report panel','manual fallback and segment submit/delete','simulated GPS and absolute heading selection','two independent browsers share overlap counts','parallel road separation','request-id and browser-day deduplication','7/30/90 day queries','authenticated officer review','ranking/CSV/GeoJSON equality','actual-network brighter route changes with 0.5/5 lx','desktop/mobile overflow'],routeLampCount,positiveRouteLampCount,overlapCount:overlap.count,rankedIntervals:current.rows.length,periods,redPointsAt5Lux:before,artifacts:folder},null,2))
 }finally{if(browser)await browser.close();child.kill()}

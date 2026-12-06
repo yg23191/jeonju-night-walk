@@ -1,4 +1,4 @@
-import { wansanBounds } from '../src/wansan.ts'
+import { wansanBounds } from '../src/lib/wansan.ts'
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 const upstreamError = { status: 502, code: 'safemap_unavailable' }

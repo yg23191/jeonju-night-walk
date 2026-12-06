@@ -1,7 +1,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
-import { RoadGraph, NETWORK_VERSION } from '../src/roadGraph.ts'
-import { aggregateReports, validateParts, validateQuery, recentQuery, rankingCsv, rankingGeoJson, reviewStates, actionTypes } from '../src/segmentReports.ts'
-import { distance } from '../src/gis.ts'
+import { RoadGraph, NETWORK_VERSION } from '../src/lib/roadGraph.ts'
+import { aggregateReports, validateParts, validateQuery, recentQuery, rankingCsv, rankingGeoJson, reviewStates, actionTypes } from '../src/lib/segmentReports.ts'
+import { distance } from '../src/lib/gis.ts'
 
 const digest = value => createHash('sha256').update(value).digest('hex')
 const same = (a, b) => timingSafeEqual(Buffer.from(digest(a)), Buffer.from(digest(b)))

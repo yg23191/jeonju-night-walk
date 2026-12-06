@@ -1,0 +1,3 @@
+wansan-map.jpg
+Actual Kakao map preview from the Wansan map.
+Map attribution: Kakao. The interactive map opens after role selection.

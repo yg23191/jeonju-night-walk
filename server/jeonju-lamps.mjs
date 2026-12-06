@@ -1,7 +1,7 @@
 import { XMLParser } from 'fast-xml-parser'
 import { existsSync, readFileSync } from 'node:fs'
-import { validPoint } from '../src/gis.ts'
-import { inWansan } from '../src/wansan.ts'
+import { validPoint } from '../src/lib/gis.ts'
+import { inWansan } from '../src/lib/wansan.ts'
 
 const parser = new XMLParser({ processEntities: false, parseTagValue: false })
 const sources = [

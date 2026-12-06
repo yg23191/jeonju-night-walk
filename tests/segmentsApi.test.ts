@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { createSegmentService } from '../server/segments.mjs'
-import { fromOffset } from '../src/gis.ts'
-import { NETWORK_VERSION } from '../src/roadGraph.ts'
+import { fromOffset } from '../src/lib/gis.ts'
+import { NETWORK_VERSION } from '../src/lib/roadGraph.ts'
 
 test('shared HTTP service combines clients, handles edits/deletes and enforces authenticated review with audit and matching exports',async()=>{
   const db=new DatabaseSync(':memory:'),origin=[127.1358,35.8078] as const
