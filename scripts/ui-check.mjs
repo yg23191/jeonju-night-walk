@@ -5,6 +5,23 @@ import { resolve } from 'node:path'
 
 const folder=resolve('test-results/ui')
 mkdirSync(folder,{recursive:true})
+async function checkMapDimmer(page,label) {
+  const alpha=await page.locator('.night-overlay').evaluate(async overlay=>{
+    const dimmer=overlay.querySelector('.night-dimmer'),svg=overlay.cloneNode(false)
+    const {width,height}=overlay.viewBox.baseVal
+    svg.setAttribute('width',String(width));svg.setAttribute('height',String(height))
+    svg.append(overlay.querySelector('defs').cloneNode(true),dimmer.cloneNode(true))
+    svg.querySelector('.night-dimmer').setAttribute('opacity',getComputedStyle(dimmer).opacity)
+    const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}))
+    try {
+      const image=new Image();image.src=url;await image.decode()
+      const canvas=document.createElement('canvas');canvas.width=Math.ceil(width);canvas.height=Math.ceil(height)
+      const context=canvas.getContext('2d');context.drawImage(image,0,0)
+      return [.25,.5,.75].flatMap(x=>[2,12].map(bottom=>context.getImageData(Math.floor(width*x),Math.floor(height-bottom),1,1).data[3]))
+    }finally {URL.revokeObjectURL(url)}
+  })
+  assert.ok(alpha.every(value=>value>=90),`${label}: dimmer must cover the bottom of the map, alpha=${alpha}`)
+}
 const browser=await chromium.launch({headless:true,...(process.env.BROWSER_EXECUTABLE_PATH?{executablePath:process.env.BROWSER_EXECUTABLE_PATH}:process.platform==='win32'?{channel:'msedge'}:{})})
 try {
   const page=await browser.newPage({viewport:{width:1440,height:1000}}),errors=[]
@@ -12,6 +29,7 @@ try {
   const url=new URL(process.env.E2E_BASE_URL||'http://127.0.0.1:5173/');url.search='screen=map'
   await page.goto(url.href)
   await page.locator('.night-overlay').waitFor({timeout:30000})
+  await checkMapDimmer(page,'initial map')
   assert.equal(await page.locator('.design-dock, .gallery-options, .model-panel, .connection, .report-card').count(),0)
   for(const text of ['어디로 걸어갈까요?','오늘 밤, 조금 더 밝은 길로','두 지점을 고르면 거리와 밝기를 함께 비교해요.'])assert.ok(!(await page.locator('.night-shell').innerText()).includes(text))
   assert.equal(await page.locator('.route-lamp, .night-light-glow').count(),0)
@@ -96,6 +114,7 @@ try {
         return result
       })
       assert.deepEqual(issues,[],`${width}px ${officer?'public':'civil'}`)
+      await checkMapDimmer(page,`${width}px ${officer?'public':'civil'}`)
       if(width===390||width===1440)await page.locator('.night-map').screenshot({path:resolve(folder,`${officer?'public':'civil'}-${width}.png`)})
       if(await panelToggle.isVisible()) {
         await panelToggle.click()

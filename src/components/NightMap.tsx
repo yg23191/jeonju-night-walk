@@ -107,7 +107,7 @@ export function NightMap(props:Props) {
     <div className="night-map-canvas">
     <div className="night-basemap" ref={container}/>
     {instance&&<svg className="night-overlay" viewBox={`0 0 ${viewport.width} ${viewport.height}`} aria-label="경로·조명·제보 오버레이">
-      <defs><mask id="night-dim-mask"><rect width="100%" height="100%" fill="white"/>{selectedRoute&&<polyline points={line(selectedRoute.line)} fill="none" stroke="#a0a0a0" strokeWidth="16" strokeLinecap="round"/>}<rect y={viewport.height-24} width="100%" height="24" fill="black"/></mask>
+      <defs><mask id="night-dim-mask"><rect width="100%" height="100%" fill="white"/>{selectedRoute&&<polyline points={line(selectedRoute.line)} fill="none" stroke="#a0a0a0" strokeWidth="16" strokeLinecap="round"/>}</mask>
         <mask id="night-crime-route-mask"><rect width="100%" height="100%" fill="black"/>{selectedRoute&&<polyline points={line(selectedRoute.line)} fill="none" stroke="white" strokeWidth={crimeWidth} strokeLinecap="round" strokeLinejoin="round"/>}</mask>
       </defs>
       <rect className="night-dimmer" width="100%" height="100%" fill="#03142d" opacity={selectedRoute?'.76':'.64'} mask="url(#night-dim-mask)"/>
