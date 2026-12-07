@@ -11,7 +11,7 @@ for (const file of ['.env.local', '.env']) {
   if (existsSync(file)) process.loadEnvFile(file)
 }
 
-const publicOrigin = process.env.COMMUNITY_ALLOWED_ORIGIN || 'https://yg23191.github.io'
+const allowedOrigins = new Set((process.env.COMMUNITY_ALLOWED_ORIGIN || '').split(',').map(origin => origin.trim()).filter(Boolean))
 const port = Number(process.env.PORT || 8787)
 const dist = resolve('dist')
 const filename = resolve(process.env.COMMUNITY_DB_FILE || '.community/reports.sqlite')
@@ -69,7 +69,7 @@ async function handle(req, res) {
   if (url.pathname.startsWith('/api/')) {
     const origin = req.headers.origin
     const sameHost = origin === 'http://' + req.headers.host || origin === 'https://' + req.headers.host
-    if (origin && !publicOrigin.split(',').map(s => s.trim()).includes(origin) && !sameHost) return reply(res, 403, { code: 'origin_denied' })
+    if (origin && !allowedOrigins.has(origin) && !sameHost) return reply(res, 403, { code: 'origin_denied' })
     if (origin) res.setHeader('Access-Control-Allow-Origin', origin)
     res.setHeader('Vary', 'Origin')
     res.setHeader('X-Content-Type-Options', 'nosniff')

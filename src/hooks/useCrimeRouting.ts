@@ -7,6 +7,7 @@ import type { CrimeImage } from '../lib/crimeRouting.ts'
 import { findWalkingPath } from '../lib/walkingNetwork.ts'
 import type { WalkingNetwork } from '../lib/walkingNetwork.ts'
 import { wansanBounds } from '../lib/wansan.ts'
+import { crimeMapSettings } from '../lib/settings.ts'
 
 interface CrimeState { key: string; data?: CrimeRoutingInput; images: CrimeImage[]; error: string; busy: boolean }
 export function useCrimeRouting(network: WalkingNetwork | undefined, from: Point | undefined, to: Point | undefined, enabled: boolean) {
@@ -26,9 +27,10 @@ export function useCrimeRouting(network: WalkingNetwork | undefined, from: Point
         const plan=planCrimeTiles(line,wansanBounds),results=[]
         // Limit concurrent official requests. A failed tile invalidates the
         // whole routing input; an unqueried area is never assumed unmarked.
-        for(let i=0;i<plan.length;i+=3) {
+        const concurrency=crimeMapSettings.maxConcurrentRequests
+        for(let i=0;i<plan.length;i+=concurrency) {
           if(controller.signal.aborted)return
-          results.push(...await Promise.all(plan.slice(i,i+3).map(async tile=>{
+          results.push(...await Promise.all(plan.slice(i,i+concurrency).map(async tile=>{
             const image=await getCrimeImage(tile.bounds,tile.width,tile.height,controller.signal)
             if(image.naturalWidth!==tile.width||image.naturalHeight!==tile.height)throw new Error('invalid_crime_image')
             const canvas=document.createElement('canvas');canvas.width=tile.width;canvas.height=tile.height

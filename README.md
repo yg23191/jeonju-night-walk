@@ -38,6 +38,8 @@ tests/            현재 기능의 계산·서버 회귀 검사
 
 가상 지도·가상 조명 시뮬레이터, 이전 분석 화면, 시안 비교 페이지·미리보기 이미지와 해당 의존성은 제거했습니다. 실제 실측 원본과 데이터 라이선스는 보존합니다.
 
+조회 기간·집계 길이·공유 갱신 주기·모퉁이 광량 기여·공식 지도 이미지 제한은 `src/lib/settings.ts`에서 관리합니다. 브라우저와 Node API가 같은 설정을 사용합니다. API 주소·키·포트·허용 웹 원본은 환경변수로 설정하며, 허용 원본을 비우면 동일 출처 요청만 허용합니다. 공개 지도 주소는 `render.yaml` 또는 서버 환경변수에 지정합니다.
+
 ## 검사와 배포
 
 `npm.cmd test`, `npm.cmd run build`, `npm.cmd run test:ui`, `npm.cmd run test:e2e`, `npm.cmd run test:onboarding`, `npm.cmd run test:layout`, `npm.cmd run test:crime-routing`을 사용합니다. `main`에 반영하면 기존 GitHub Actions가 테스트·빌드 후 GitHub Pages에 배포합니다.

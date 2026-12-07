@@ -3,6 +3,7 @@ import type { Point } from './gis.ts'
 import type { WalkingNetwork } from './walkingNetwork.ts'
 
 export const NETWORK_VERSION = 'wansan-walking-v1'
+const roadCellDegrees = .002
 export interface RoadEdge { id: string; a: number; b: number; line: [Point, Point]; meters: number }
 export interface RoadPart { edgeId: string; start: number; end: number; reverse?: boolean }
 export interface RoadSnap { edge: RoadEdge; at: number; gap: number; point: Point }
@@ -31,17 +32,23 @@ export class RoadGraph {
       if (meters < 0.01) continue
       const edge = { id, a, b, line, meters }
       this.edges.push(edge); this.byId.set(id, edge)
-      for (let x = Math.floor(Math.min(line[0][0],line[1][0])/.002); x <= Math.floor(Math.max(line[0][0],line[1][0])/.002); x++)
-        for (let y = Math.floor(Math.min(line[0][1],line[1][1])/.002); y <= Math.floor(Math.max(line[0][1],line[1][1])/.002); y++) {
-          const key = `${x},${y}`; this.cells.set(key,[...(this.cells.get(key) ?? []),edge])
+      for (let x = Math.floor(Math.min(line[0][0],line[1][0])/roadCellDegrees); x <= Math.floor(Math.max(line[0][0],line[1][0])/roadCellDegrees); x++)
+        for (let y = Math.floor(Math.min(line[0][1],line[1][1])/roadCellDegrees); y <= Math.floor(Math.max(line[0][1],line[1][1])/roadCellDegrees); y++) {
+          const key = `${x},${y}`, bucket = this.cells.get(key)
+          if (bucket) bucket.push(edge)
+          else this.cells.set(key,[edge])
         }
-      for (const node of [a, b]) this.adjacent.set(node, [...(this.adjacent.get(node) ?? []), edge])
+      for (const node of [a, b]) {
+        const edges = this.adjacent.get(node)
+        if (edges) edges.push(edge)
+        else this.adjacent.set(node,[edge])
+      }
     }
   }
   nearest(point: Point, limit = 30): RoadSnap | undefined {
     let best: RoadSnap | undefined
     const candidates = new Set<RoadEdge>()
-    const span = Math.ceil(limit / 100) + 1, x = Math.floor(point[0]/.002), y = Math.floor(point[1]/.002)
+    const span = Math.ceil(limit / 100) + 1, x = Math.floor(point[0]/roadCellDegrees), y = Math.floor(point[1]/roadCellDegrees)
     for (let dx = -span; dx <= span; dx++) for (let dy = -span; dy <= span; dy++)
       for (const edge of this.cells.get(`${x+dx},${y+dy}`) ?? []) candidates.add(edge)
     for (const edge of candidates) {

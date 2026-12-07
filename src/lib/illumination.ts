@@ -9,6 +9,7 @@ import { clipSurveyLine, pointToLineDistance } from './routeGeometry.ts'
 import type { WalkingNetwork } from './walkingNetwork.ts'
 import { CrimeSurface } from './crimeRouting.ts'
 import type { CrimeRoutingInput } from './crimeRouting.ts'
+import { lightingAssumptions } from './settings.ts'
 
 export interface ModelLamp { id: string; point: Point; intensity?: number; height?: number; underLux?: number; off?: boolean; source: string }
 export interface ObservedLight { point: Point; lux: number; measuredAt: string; source: string }
@@ -17,7 +18,7 @@ export interface LightValue { lux: number | null; kind: 'measured' | 'estimated'
 export interface LitSample extends LightValue { point: Point; meters: number }
 export interface LitRoute { line: Point[]; meters: number; minutes: number; lowMeters: number; unknownMeters: number; measuredMeters: number; samples: LitSample[]; startOffset: number; endOffset: number; crimeMeters?: number; crimeUnknownMeters?: number }
 export interface RouteComparison { shortest?: LitRoute; brighter?: LitRoute; alternative: boolean; message?: string; threshold: number; crimeAvoiding?: LitRoute; crimeMessage?: string; crimeRecommended?: 'brighter' | 'crime' }
-export const lightingDefaults = { intensity: 300, height: 6, radius: 40, cornerTransmission: .05, sampleMeters: 5, darkPenalty: 5, unknownPenalty: 6, walkingMetersPerMinute: 70 }
+export const lightingDefaults = { intensity: 300, height: 6, radius: 40, cornerTransmission: lightingAssumptions.cornerTransmission, sampleMeters: 5, darkPenalty: 5, unknownPenalty: 6, walkingMetersPerMinute: 70 }
 
 // Only facilities attached to the selected road portion are displayed. The
 // five-metre tolerance includes roadside fixtures without including parallel alleys.
@@ -35,12 +36,18 @@ export function lampsOnRoute(line: Point[] | undefined, lamps: ModelLamp[], grap
   })
 }
 
+const spatialCell={longitude:.0006,latitude:.0005}
 class Spatial<T> {
   cells = new Map<string,T[]>()
-  add(point: Point, item: T) { const key = this.key(point); this.cells.set(key,[...(this.cells.get(key)??[]),item]) }
-  key(point: Point) { return `${Math.floor(point[0]/.0006)},${Math.floor(point[1]/.0005)}` }
+  addCell(key: string, item: T) {
+    const bucket=this.cells.get(key)
+    if(bucket)bucket.push(item)
+    else this.cells.set(key,[item])
+  }
+  add(point: Point, item: T) { this.addCell(this.key(point),item) }
+  key(point: Point) { return `${Math.floor(point[0]/spatialCell.longitude)},${Math.floor(point[1]/spatialCell.latitude)}` }
   near(point: Point) {
-    const x = Math.floor(point[0]/.0006),y = Math.floor(point[1]/.0005), found: T[] = []
+    const x = Math.floor(point[0]/spatialCell.longitude),y = Math.floor(point[1]/spatialCell.latitude), found: T[] = []
     for(let dx=-1;dx<=1;dx++) for(let dy=-1;dy<=1;dy++) found.push(...(this.cells.get(`${x+dx},${y+dy}`)??[]))
     return found
   }
@@ -84,8 +91,8 @@ export class IlluminationModel {
     for (const building of input.buildings) {
       const [w,s,e,n] = building[0]
       // Footprints are spatially indexed by every covered cell; no building is invented.
-      for(let x=Math.floor(w/.0006);x<=Math.floor(e/.0006);x++) for(let y=Math.floor(s/.0005);y<=Math.floor(n/.0005);y++) {
-        const key=`${x},${y}`;this.buildings.cells.set(key,[...(this.buildings.cells.get(key)??[]),building])
+      for(let x=Math.floor(w/spatialCell.longitude);x<=Math.floor(e/spatialCell.longitude);x++) for(let y=Math.floor(s/spatialCell.latitude);y<=Math.floor(n/spatialCell.latitude);y++) {
+        this.buildings.addCell(`${x},${y}`,building)
       }
     }
   }

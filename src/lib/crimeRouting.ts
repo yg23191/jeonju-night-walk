@@ -1,6 +1,7 @@
 import { distance, offset } from './gis.ts'
 import type { Point } from './gis.ts'
 import type { Bounds } from './locationData.ts'
+import { crimeMapSettings } from './settings.ts'
 export interface CrimeImage { image: HTMLImageElement; bounds: Bounds }
 
 // WMS display overlap, not a crime probability or an official road risk score.
@@ -18,13 +19,14 @@ export function planCrimeTiles(line: readonly Point[] | undefined, limit: Bounds
     Math.min(limit[3],Math.max(...line.map(p=>p[1]))+pad/latMeter)]
   const width=(bounds[2]-bounds[0])*lngMeter, height=(bounds[3]-bounds[1])*latMeter
   if (width<=0||height<=0) return []
-  const columns=Math.ceil(width/(1024*crimeRoutingDefaults.pixelMeters)), rows=Math.ceil(height/(1024*crimeRoutingDefaults.pixelMeters))
+  const {minImagePixels,maxImagePixels}=crimeMapSettings
+  const columns=Math.ceil(width/(maxImagePixels*crimeRoutingDefaults.pixelMeters)), rows=Math.ceil(height/(maxImagePixels*crimeRoutingDefaults.pixelMeters))
   if (columns*rows>crimeRoutingDefaults.maxTiles) throw new Error('crime_area_too_large')
   return Array.from({length:rows*columns},(_,i)=>{
     const x=i%columns,y=Math.floor(i/columns),dx=(bounds[2]-bounds[0])/columns,dy=(bounds[3]-bounds[1])/rows
     return {bounds:[bounds[0]+x*dx,bounds[1]+y*dy,x===columns-1?bounds[2]:bounds[0]+(x+1)*dx,y===rows-1?bounds[3]:bounds[1]+(y+1)*dy] as Bounds,
-      width:Math.max(32,Math.min(1024,Math.ceil(width/columns/crimeRoutingDefaults.pixelMeters))),
-      height:Math.max(32,Math.min(1024,Math.ceil(height/rows/crimeRoutingDefaults.pixelMeters)))}
+      width:Math.max(minImagePixels,Math.min(maxImagePixels,Math.ceil(width/columns/crimeRoutingDefaults.pixelMeters))),
+      height:Math.max(minImagePixels,Math.min(maxImagePixels,Math.ceil(height/rows/crimeRoutingDefaults.pixelMeters)))}
   })
 }
 

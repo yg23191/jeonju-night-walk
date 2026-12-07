@@ -3,6 +3,7 @@ import { RoadGraph, NETWORK_VERSION } from '../src/lib/roadGraph.ts'
 import { aggregateReports, validateParts, validateQuery, recentQuery, rankingCsv, rankingGeoJson, reviewStates, actionTypes } from '../src/lib/segmentReports.ts'
 import { distance } from '../src/lib/gis.ts'
 import { createSqliteStore } from './storage.mjs'
+import { reportSettings } from '../src/lib/settings.ts'
 
 const digest = value => createHash('sha256').update(value).digest('hex')
 const same = (a, b) => timingSafeEqual(Buffer.from(digest(a)), Buffer.from(digest(b)))
@@ -24,8 +25,8 @@ export function createSegmentService({ db, store = createSqliteStore(db), networ
     return session && session.until > Date.parse(now()) ? session.username : undefined
   }
   function queryOf(url) {
-    const defaults = recentQuery(30, now())
-    return validateQuery({ from: url.searchParams.get('from') || defaults.from, to: url.searchParams.get('to') || defaults.to, binMeters: Number(url.searchParams.get('binMeters') || 10) })
+    const defaults = recentQuery(reportSettings.defaultDays, now())
+    return validateQuery({ from: url.searchParams.get('from') || defaults.from, to: url.searchParams.get('to') || defaults.to, binMeters: Number(url.searchParams.get('binMeters') || defaults.binMeters) })
   }
   async function snapshot(query) {
     const [reviewRows,reports]=await Promise.all([store.reviews(),allReports()])
@@ -43,7 +44,7 @@ export function createSegmentService({ db, store = createSqliteStore(db), networ
   }
   return {
     graph, snapshot,
-    settings: { segmentReports: true, networkVersion: NETWORK_VERSION, officerLogin: Boolean(passwordHash || (password && password.length >= 16)), defaultBinMeters: 10 },
+    settings: { segmentReports: true, networkVersion: NETWORK_VERSION, officerLogin: Boolean(passwordHash || (password && password.length >= 16)), defaultBinMeters: reportSettings.defaultBinMeters },
     async handle(req, res, url, readJson, reply) {
       const path = url.pathname.replace('/api/community/', '')
       if (!/^(segments|rankings|officer|reviews)(\/|\.|$)/.test(path)) return false

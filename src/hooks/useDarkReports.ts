@@ -4,6 +4,7 @@ import type { CommunityMode, LampSource } from '../lib/communityClient.ts'
 import type { Point } from '../lib/gis.ts'
 import { reportCell, reportCellKey } from '../lib/reportLocations.ts'
 import type { ReportCell } from '../lib/reportLocations.ts'
+import { communitySettings } from '../lib/settings.ts'
 
 export function useDarkReports() {
   const [mode, setMode] = useState<CommunityMode>('loading')
@@ -40,7 +41,7 @@ export function useDarkReports() {
         if (!request.signal.aborted) setReports(items)
       }).catch(() => {}).finally(() => { controller = undefined })
     }
-    const interval = window.setInterval(refresh, 30_000)
+    const interval = window.setInterval(refresh, communitySettings.refreshMs)
     return () => { window.clearInterval(interval); controller?.abort() }
   }, [mode])
 

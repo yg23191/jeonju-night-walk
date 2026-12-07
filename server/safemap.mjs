@@ -1,4 +1,5 @@
 import { wansanBounds } from '../src/lib/wansan.ts'
+import { crimeMapSettings } from '../src/lib/settings.ts'
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
 const upstreamError = { status: 502, code: 'safemap_unavailable' }
@@ -12,7 +13,7 @@ export async function safemapTile(params, key, request = fetch) {
   const height = Number(params.get('height'))
   if (!box || box.length !== 4 || raw.some(part => !part.trim()) || !box.every(Number.isFinite) ||
       box[0] < west || box[1] < south || box[2] > east || box[3] > north || box[0] >= box[2] || box[1] >= box[3] ||
-      ![width, height].every(value => Number.isInteger(value) && value >= 32 && value <= 1024)) {
+      ![width, height].every(value => Number.isInteger(value) && value >= crimeMapSettings.minImagePixels && value <= crimeMapSettings.maxImagePixels)) {
     return { status: 400, code: 'invalid_bounds' }
   }
 

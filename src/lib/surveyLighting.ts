@@ -2,6 +2,7 @@ import { cleanLine, distance, offset, sampleLine, validPoint } from './gis.ts'
 import type { Point } from './gis.ts'
 import type { ReportCell } from './reportLocations.ts'
 import { inWansan } from './wansan.ts'
+import { lightingAssumptions } from './settings.ts'
 
 export interface SurveyLight {
   id: string
@@ -43,7 +44,7 @@ export interface SurveySettings {
   cornerTransmission: number
 }
 
-export const surveyDefaults: SurveySettings = { fallbackLux: 100, darknessAtFiveMeters: 0.5, cornerTransmission: 0.05 }
+export const surveyDefaults: SurveySettings = { fallbackLux: 100, darknessAtFiveMeters: 0.5, cornerTransmission: lightingAssumptions.cornerTransmission }
 export type RoadviewCoverage = Record<string, 'present' | 'absent' | 'mixed' | 'unknown'>
 
 function validLux(value: unknown): value is number {

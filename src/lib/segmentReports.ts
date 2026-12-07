@@ -2,6 +2,7 @@ import { edgePoint, NETWORK_VERSION } from './roadGraph.ts'
 import type { RoadGraph, RoadPart } from './roadGraph.ts'
 import type { Point } from './gis.ts'
 import { inWansan } from './wansan.ts'
+import { reportSettings } from './settings.ts'
 
 export type ReportReason = 'dark' | 'uneasy' | 'both'
 export const reasonLabels = { dark: '어두워요', uneasy: '지나가기 불안해요', both: '둘 다' }
@@ -18,14 +19,14 @@ export interface SegmentAggregate {
 }
 export interface AggregateQuery { from: string; to: string; binMeters: number }
 export const dayInKorea = (time: string | number | Date) => new Date(new Date(time).getTime() + 9 * 3600000).toISOString().slice(0, 10)
-export function recentQuery(days = 30, now: string | number | Date = new Date()): AggregateQuery {
+export function recentQuery(days: number = reportSettings.defaultDays, now: string | number | Date = new Date()): AggregateQuery {
   const to = dayInKorea(now)
-  return { from: new Date(Date.parse(to + 'T00:00:00Z') - (days - 1) * 86400000).toISOString().slice(0, 10), to, binMeters: 10 }
+  return { from: new Date(Date.parse(to + 'T00:00:00Z') - (days - 1) * 86400000).toISOString().slice(0, 10), to, binMeters: reportSettings.defaultBinMeters }
 }
 export function validateQuery(query: AggregateQuery) {
   const validDay = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) && new Date(s).toISOString().slice(0,10) === s
-  if (!validDay(query.from) || !validDay(query.to) || query.from > query.to || Date.parse(query.to) - Date.parse(query.from) > 366 * 86400000 ||
-    !Number.isFinite(query.binMeters) || query.binMeters < 2 || query.binMeters > 50) throw new Error('invalid_query')
+  if (!validDay(query.from) || !validDay(query.to) || query.from > query.to || Date.parse(query.to) - Date.parse(query.from) > reportSettings.maxRangeDays * 86400000 ||
+    !Number.isFinite(query.binMeters) || query.binMeters < reportSettings.minBinMeters || query.binMeters > reportSettings.maxBinMeters) throw new Error('invalid_query')
   return query
 }
 export function validateParts(graph: RoadGraph, input: unknown): RoadPart[] {

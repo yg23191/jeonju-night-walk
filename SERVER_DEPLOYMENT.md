@@ -73,6 +73,8 @@ Caddy가 HTTPS를 제공하고 API 컨테이너는 외부로 직접 노출하지
 
 ## GitHub Pages에서 외부 API 연결
 
+`COMMUNITY_ALLOWED_ORIGIN`을 설정하지 않으면 API와 동일 출처의 브라우저 요청만 허용합니다. 특정 GitHub 계정 주소를 코드에서 기본 허용하지 않습니다. 여러 프론트 원본은 쉼표로 구분하며, 서버 시작 시 허용 목록을 구성합니다. 현재 공개 지도 원본은 `render.yaml`과 `.env.server.example`에 배포 설정으로 명시되어 있습니다.
+
 GitHub Pages는 정적 파일만 실행하므로 SQLite 서버를 그 안에서 실행할 수 없습니다. 위와 같이 별도 HTTPS 서버를 운영하고 저장소 Actions 변수 `VITE_COMMUNITY_API_URL`을 실제 API 원본으로 설정한 다음 다시 빌드·배포합니다. 경로 `/api/community`를 붙이지 않은 원본 주소를 넣습니다. 서버 `COMMUNITY_ALLOWED_ORIGIN`에는 `https://yg23191.github.io`를 등록합니다. 기존 Actions 변수 `VITE_KAKAO_MAP_JS_KEY`를 계속 사용합니다.
 
 `VITE_*`는 빌드 시 브라우저에 공개됩니다. 담당자 비밀번호·SafeMap 키·시설 API 키를 `VITE_*`로 만들지 않습니다. 서버 주소만 설정하고 서버가 내려가 있으면 공유 기능은 미연결로 표시되며 성공으로 위장하지 않습니다.

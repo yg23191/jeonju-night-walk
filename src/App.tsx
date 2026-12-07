@@ -1,5 +1,5 @@
 import { EndpointPanel, ThresholdControl } from './components/RouteControls.tsx'
-import { luxThreshold } from './lib/settings.ts'
+import { communitySettings, luxThreshold, reportSettings } from './lib/settings.ts'
 import type { Endpoint } from './components/RouteControls.tsx'
 import { ReportPanel } from './components/ReportPanel.tsx'
 import { ReviewEditor } from './components/ReviewEditor.tsx'
@@ -61,7 +61,7 @@ function NightWorkspace({officer,onRoleChange}:{officer:boolean;onRoleChange:(of
   const reportHeading=useRef<HTMLHeadingElement>(null)
   useEffect(()=>{if(reportOpen&&sidebarOpen)reportHeading.current?.focus({preventScroll:false})},[reportOpen,sidebarOpen])
   const [showLamps,setShowLamps]=useState(true)
-  const [query,setQuery]=useState<AggregateQuery>(()=>recentQuery()),[period,setPeriod]=useState('30'),[snapshot,setSnapshot]=useState<RankingSnapshot>(),[selectedRow,setSelectedRow]=useState('')
+  const [query,setQuery]=useState<AggregateQuery>(()=>recentQuery()),[period,setPeriod]=useState(String(reportSettings.defaultDays)),[snapshot,setSnapshot]=useState<RankingSnapshot>(),[selectedRow,setSelectedRow]=useState('')
   const [shared,setShared]=useState(false),[sharedNotice,setSharedNotice]=useState('공유 서버 연결 확인 중'),[reviews,setReviews]=useState<ReviewRecord[]>([])
   const [mine,setMine]=useState<Omit<SegmentReport,'client'>[]>([]),[notice,setNotice]=useState(''),[saving,setSaving]=useState(false)
   const [draft,setDraft]=useState<RoadPart[]>([]),[trim,setTrim]=useState<[number,number]>([0,0]),[reason,setReason]=useState<ReportReason>('dark'),[editingReport,setEditingReport]=useState<string>(),[manual,setManual]=useState(false),[manualStart,setManualStart]=useState<Point>()
@@ -76,7 +76,7 @@ function NightWorkspace({officer,onRoleChange}:{officer:boolean;onRoleChange:(of
     try {
       const [ranking,own,sharedReviews]=await Promise.all([getRankings(query),getMine(),getReviews()])
       if(id!==refreshId.current)return
-      setSnapshot(ranking);setMine(own);setReviews(previous=>JSON.stringify(previous)===JSON.stringify(sharedReviews)?previous:sharedReviews);setShared(true);setSharedNotice('공유 서버 연결됨 · 30초마다 갱신')
+      setSnapshot(ranking);setMine(own);setReviews(previous=>JSON.stringify(previous)===JSON.stringify(sharedReviews)?previous:sharedReviews);setShared(true);setSharedNotice(`공유 서버 연결됨 · ${communitySettings.refreshMs/1000}초마다 갱신`)
     }catch{if(id===refreshId.current){setShared(false);setSharedNotice('공유 서버 미연결 · 구간 제보와 검토 저장을 사용할 수 없습니다.')}}
   },[query])
   useEffect(()=>{let active=true;const failures:string[]=[]
@@ -89,7 +89,7 @@ function NightWorkspace({officer,onRoleChange}:{officer:boolean;onRoleChange:(of
     ]).then(()=>{if(active){setLoaded(true);setDataNotice(failures.length?`${failures.join(', ')} 자료를 불러오지 못했습니다. 해당 자료는 미확인으로 처리합니다.`:'')}})
     return()=>{active=false}
   },[])
-  useEffect(()=>{refresh();const interval=setInterval(()=>{if(!document.hidden)refresh()},30000);const focus=()=>{if(!document.hidden)refresh()};document.addEventListener('visibilitychange',focus);return()=>{clearInterval(interval);document.removeEventListener('visibilitychange',focus)}},[refresh])
+  useEffect(()=>{refresh();const interval=setInterval(()=>{if(!document.hidden)refresh()},communitySettings.refreshMs);const focus=()=>{if(!document.hidden)refresh()};document.addEventListener('visibilitychange',focus);return()=>{clearInterval(interval);document.removeEventListener('visibilitychange',focus)}},[refresh])
   useEffect(()=>{if(session&&Date.parse(session.expiresAt)<=Date.now())setSession(undefined)},[snapshot,session])
   const input=useMemo<LightingInput|undefined>(()=>{
     if(!network||!loaded)return
@@ -174,7 +174,7 @@ function NightWorkspace({officer,onRoleChange}:{officer:boolean;onRoleChange:(of
     <main className="night-shell" aria-label="야간 보행 지도">{officer&&<h1 className="visually-hidden">주민 제보 기반 우선 검토 순위</h1>}
       <div className="night-grid"><aside className="night-controls">
 
-        {officer&&<section className="night-card query-panel"><h2>조회 기간·집계 기준</h2><label>기간<select aria-label="조회 기간" value={period} onChange={e=>{setPeriod(e.target.value);if(e.target.value!=='custom')setQuery({...recentQuery(Number(e.target.value)),binMeters:query.binMeters})}}><option value="7">최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option><option value="custom">직접 지정</option></select></label>{period==='custom'&&<div className="date-query"><label>시작일<input type="date" aria-label="조회 시작일" value={query.from} max={query.to} onChange={e=>{if(e.target.value)setQuery({...query,from:e.target.value})}}/></label><label>종료일<input type="date" aria-label="조회 종료일" value={query.to} min={query.from} onChange={e=>{if(e.target.value)setQuery({...query,to:e.target.value})}}/></label></div>}<label>기본 집계 길이<select aria-label="집계 길이 m" value={query.binMeters} onChange={e=>setQuery({...query,binMeters:Number(e.target.value)})}>{[5,10,20,50].map(n=><option value={n} key={n}>{n} m</option>)}</select></label><p className="night-muted">실제 겹침 끝점에서 더 나눠 집계합니다. 동일 브라우저·한국 날짜·도로 부분당 1회입니다.</p><div className="inline-actions"><ChipButton onClick={refresh}>새로고침</ChipButton><ChipButton disabled={!snapshot} onClick={()=>exportRanking('csv')}>CSV 내보내기</ChipButton><ChipButton disabled={!snapshot} onClick={()=>exportRanking('geojson')}>GeoJSON 내보내기</ChipButton></div><p className="night-muted">조회 {snapshot?.query.from||query.from} ~ {snapshot?.query.to||query.to} · 생성 {snapshot?dateLabel(snapshot.generatedAt):'—'}</p></section>}
+        {officer&&<section className="night-card query-panel"><h2>조회 기간·집계 기준</h2><label>기간<select aria-label="조회 기간" value={period} onChange={e=>{setPeriod(e.target.value);if(e.target.value!=='custom')setQuery({...recentQuery(Number(e.target.value)),binMeters:query.binMeters})}}>{reportSettings.periodDays.map(days=><option value={days} key={days}>최근 {days}일</option>)}<option value="custom">직접 지정</option></select></label>{period==='custom'&&<div className="date-query"><label>시작일<input type="date" aria-label="조회 시작일" value={query.from} max={query.to} onChange={e=>{if(e.target.value)setQuery({...query,from:e.target.value})}}/></label><label>종료일<input type="date" aria-label="조회 종료일" value={query.to} min={query.from} onChange={e=>{if(e.target.value)setQuery({...query,to:e.target.value})}}/></label></div>}<label>기본 집계 길이<select aria-label="집계 길이 m" value={query.binMeters} onChange={e=>setQuery({...query,binMeters:Number(e.target.value)})}>{reportSettings.binMeters.map(n=><option value={n} key={n}>{n} m</option>)}</select></label><p className="night-muted">실제 겹침 끝점에서 더 나눠 집계합니다. 동일 브라우저·한국 날짜·도로 부분당 1회입니다.</p><div className="inline-actions"><ChipButton onClick={refresh}>새로고침</ChipButton><ChipButton disabled={!snapshot} onClick={()=>exportRanking('csv')}>CSV 내보내기</ChipButton><ChipButton disabled={!snapshot} onClick={()=>exportRanking('geojson')}>GeoJSON 내보내기</ChipButton></div><p className="night-muted">조회 {snapshot?.query.from||query.from} ~ {snapshot?.query.to||query.to} · 생성 {snapshot?dateLabel(snapshot.generatedAt):'—'}</p></section>}
 
       </aside>
       <div className="night-map-column" id="walk-map">

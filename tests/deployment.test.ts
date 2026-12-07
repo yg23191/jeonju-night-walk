@@ -19,8 +19,8 @@ test('actual API process supports health, Pages CORS, two clients and persistent
   mkdirSync(data,{recursive:true})
   writeFileSync(join(data,'wansan-walking.json'),JSON.stringify({nodes:[origin,fromOffset(origin,100,0)],edges:[[0,1,0]]}),'utf8')
   writeFileSync(join(data,'wansan-places.json'),'[]','utf8')
-  async function start(){
-    const child=spawn(process.execPath,[server],{cwd:folder,windowsHide:true,stdio:['ignore','pipe','pipe'],env:{...process.env,PORT:'0',HOST:'0.0.0.0',DATABASE_URL:'',RENDER:'',SAFEMAP_SERVICE_KEY:'',COMMUNITY_DB_FILE:join(folder,'reports.sqlite'),COMMUNITY_ALLOWED_ORIGIN:'https://yg23191.github.io',OFFICER_PASSWORD:'test-password-for-deployment',OFFICER_PASSWORD_SCRYPT:''}})
+  async function start(allowedOrigin='https://yg23191.github.io'){
+    const child=spawn(process.execPath,[server],{cwd:folder,windowsHide:true,stdio:['ignore','pipe','pipe'],env:{...process.env,PORT:'0',HOST:'0.0.0.0',DATABASE_URL:'',RENDER:'',SAFEMAP_SERVICE_KEY:'',COMMUNITY_DB_FILE:join(folder,'reports.sqlite'),COMMUNITY_ALLOWED_ORIGIN:allowedOrigin,OFFICER_PASSWORD:'test-password-for-deployment',OFFICER_PASSWORD_SCRYPT:''}})
     const address=await new Promise<string>((accept,reject)=>{
       const timer=setTimeout(()=>{child.kill();reject(new Error('API did not start'))},15000)
       child.once('error',error=>{clearTimeout(timer);reject(error)})
@@ -49,6 +49,16 @@ test('actual API process supports health, Pages CORS, two clients and persistent
     assert.deepEqual(after.rows,before.rows,'two-browser aggregation survives process restart')
     const result=JSON.parse(execFileSync(process.execPath,[checker,active.address],{encoding:'utf8',env:{...process.env,COMMUNITY_CHECK_ORIGIN:'https://yg23191.github.io'}}))
     assert.equal(result.result,'passed');assert.equal(result.mutations,0)
+    await active.stop();active=await start('')
+    assert.equal((await request('health',{headers:{Origin:'https://yg23191.github.io'}})).status,403,'no repository-specific origin is implicitly allowed')
+    const sameOrigin=await request('health',{headers:{Origin:active.address}})
+    assert.equal(sameOrigin.status,200,'same-origin hosting works without an external allowlist')
+    assert.equal(sameOrigin.headers.get('access-control-allow-origin'),active.address)
+    await active.stop();active=await start(' https://first.example, https://second.example ')
+    for(const origin of ['https://first.example','https://second.example']) {
+      const response=await request('health',{headers:{Origin:origin}})
+      assert.equal(response.status,200);assert.equal(response.headers.get('access-control-allow-origin'),origin)
+    }
   }finally{
     await active?.stop()
     if(dirname(folder)!==root||!basename(folder).startsWith('wansan-deploy-'))throw new Error('Unexpected temporary cleanup target')
