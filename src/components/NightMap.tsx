@@ -7,7 +7,7 @@ import type { Point } from '../lib/gis.ts'
 import { fromOffset } from '../lib/gis.ts'
 import type { LitRoute } from '../lib/illumination.ts'
 import type { ModelLamp } from '../lib/illumination.ts'
-import { lampsOnRoute } from '../lib/illumination.ts'
+import { lampsOnRoute, lightingDefaults } from '../lib/illumination.ts'
 import { wansanBounds } from '../lib/wansan.ts'
 import type { SegmentAggregate } from '../lib/segmentReports.ts'
 import type { RoadGraph, RoadPart } from '../lib/roadGraph.ts'
@@ -22,7 +22,8 @@ interface Props {
   location?:Point; heading?:number; heat:(points:Point[],lampIds:string[])=>Promise<(number|null)[]>; heatReady:boolean; crime?:CrimeImage[]
   points:{point:Point;count:number}[]; survey:SurveyData; showSurvey:boolean; focus?:Point[]; officer:boolean
   lamps:ModelLamp[]; showLamps:boolean
-  sidebar:ReactNode; thresholdControl:ReactNode
+  sidebar:ReactNode; thresholdControl:ReactNode; layerControls:ReactNode
+  sidebarOpen:boolean; onSidebarToggle:()=>void
   reportOpen:boolean; onReport:()=>void
 }
 export function NightMap(props:Props) {
@@ -60,8 +61,8 @@ export function NightMap(props:Props) {
     if(!instance||!focusLine?.length)return
     const bounds=new instance.maps.LatLngBounds()
     for(const p of [...focusLine,...(props.from?[props.from]:[]),...(props.to?[props.to]:[])])bounds.extend(new instance.maps.LatLng(p[1],p[0]))
-    // Leave room above the route for the floating lux control.
-    if(props.thresholdControl)instance.map.setBounds(bounds,140,40,40,40)
+    // Keep endpoints clear of the compact floating lux control and map buttons.
+    if(props.thresholdControl)instance.map.setBounds(bounds,90,40,80,40)
     else instance.map.setBounds(bounds,60)
   },[instance,focusLine,viewport.width,viewport.height,Boolean(props.thresholdControl)])
   useEffect(()=>{
@@ -96,12 +97,14 @@ export function NightMap(props:Props) {
   const crimeWidth=instance&&selectedRoute?(()=>{const point=selectedRoute.line[Math.floor(selectedRoute.line.length/2)],[x,y]=project(point),[a,b]=project(fromOffset(point,4,0));return Math.max(5,Math.min(18,Math.hypot(a-x,b-y)*2))})():5
   return <div className="night-map night-map-with-controls" aria-label="완산구 카카오 야간 보행 지도">
     <div className="night-map-toolbar">
+      <ChipButton className="night-sidebar-toggle" aria-label={props.sidebarOpen?'지도 패널 접기':'지도 패널 열기'} aria-controls="walk-map-sidebar" aria-expanded={props.sidebarOpen} onClick={props.onSidebarToggle}>{props.reportOpen?'제보 편집':'출발·도착'}<span aria-hidden="true">{props.sidebarOpen?'⌄':'⌃'}</span></ChipButton>
       <div className="night-map-caption">JEONJU <span>완산구 · 카카오 지도</span></div>
       {instance&&<ChipButton className="night-full-area" onClick={()=>{const bounds=new instance.maps.LatLngBounds();bounds.extend(new instance.maps.LatLng(wansanBounds[1],wansanBounds[0]));bounds.extend(new instance.maps.LatLng(wansanBounds[3],wansanBounds[2]));instance.map.setBounds(bounds,30)}}>완산구 전체 보기</ChipButton>}
     </div>
     <div className="night-map-stage">
-    <div className="night-map-sidebar">{props.sidebar}</div>
+    <div className={'night-map-sidebar'+(props.sidebarOpen?' is-open':'')} id="walk-map-sidebar">{props.sidebar}</div>
     <div className="night-map-surface">
+    <div className="night-map-canvas">
     <div className="night-basemap" ref={container}/>
     {instance&&<svg className="night-overlay" viewBox={`0 0 ${viewport.width} ${viewport.height}`} aria-label="경로·조명·제보 오버레이">
       <defs><mask id="night-dim-mask"><rect width="100%" height="100%" fill="white"/>{selectedRoute&&<polyline points={line(selectedRoute.line)} fill="none" stroke="#a0a0a0" strokeWidth="16" strokeLinecap="round"/>}<rect y={viewport.height-24} width="100%" height="24" fill="black"/></mask>
@@ -119,7 +122,7 @@ export function NightMap(props:Props) {
       {surveyLines.map(({road,line:part},i)=><polyline key={`${road.id}-${i}`} points={line(part)} fill="none" stroke="#c1eeed" strokeWidth="5" strokeOpacity=".55"><title>{road.name} · {props.survey.date} 현장 조사</title></polyline>)}
       {selectedRoute?.samples.filter(s=>s.lux!==null&&s.lux<props.threshold).map((sample,i)=>{const[x,y]=project(sample.point);return <circle className="low-lux-point map-sample" key={i} cx={x} cy={y} r="2.3" fill="#ff596e" onClick={()=>props.onPoint(sample.point)}><title>{sample.lux!.toFixed(2)} lx · {sample.kind==='measured'?'실측':'추정'}{sample.measuredAt?` · ${sample.measuredAt}`:''}{sample.source?` · ${sample.source}`:''}</title></circle>})}
       {selectedRoute?.samples.filter(s=>s.lux===null).map((sample,i)=>{const[x,y]=project(sample.point);return <circle className="map-sample" key={i} cx={x} cy={y} r="1.8" fill="none" stroke="#98a8ba" strokeWidth="1" onClick={()=>props.onPoint(sample.point)}><title>자료 부족</title></circle>})}
-      {props.showLamps&&(props.officer?props.lamps:routeLamps).filter(l=>visible(l.point)).map(l=>{const[x,y]=project(l.point);return <circle className="map-sample route-lamp" key={l.id} data-lamp-id={l.id} data-off={Boolean(l.off)} cx={x} cy={y} r={l.off?3:2.8} fill={l.off?'#ff8a8a':'#ffe09c'} stroke="#2a2832" strokeWidth="1" onClick={()=>props.onPoint(l.point)}><title>{l.source} · {l.off?'조사 당시 소등':l.underLux!==undefined?`등 아래 실측 ${l.underLux} lx`:'좌표 자료 · 광도 300 cd, 높이 6 m 가정 · 현재 상태 미확인'}</title></circle>})}
+      {props.showLamps&&(props.officer?props.lamps:routeLamps).filter(l=>visible(l.point)).map(l=>{const[x,y]=project(l.point);return <circle className="map-sample route-lamp" key={l.id} data-lamp-id={l.id} data-off={Boolean(l.off)} cx={x} cy={y} r={l.off?3:2.8} fill={l.off?'#ff8a8a':'#ffe09c'} stroke="#2a2832" strokeWidth="1" onClick={()=>props.onPoint(l.point)}><title>{l.source} · {l.off?'조사 당시 소등':l.underLux!==undefined?`등 아래 실측 ${l.underLux} lx`:`좌표 자료 · 광도 ${lightingDefaults.intensity} cd, 높이 ${lightingDefaults.height} m 가정 · 현재 상태 미확인`}</title></circle>})}
       {props.points.filter(p=>visible(p.point)).map((report,i)=>{const[x,y]=project(report.point);return <g key={i}><circle cx={x} cy={y} r="6" fill="none" stroke="#cd98f0" strokeWidth="2"/><title>기존 점 제보 {report.count}회 · 20 m 좌표 격자 · 기간 미상</title></g>})}
       {props.graph&&props.draft.map((part,i)=><polyline className="draft-report-part" key={i} points={line(props.graph!.line(part))} fill="none" stroke="#ff5b71" strokeWidth="9" strokeOpacity=".5" strokeLinecap="round"/>)}
       {([['출발',props.from],['도착',props.to]] as const).map(([label,point])=>{if(!point)return null;const[x,y]=project(point);return <g className="night-endpoint" key={label} transform={`translate(${x} ${y})`}><circle r="14" fill="#0c2834" stroke="#6be0cb" strokeWidth="2"/><text textAnchor="middle" dominantBaseline="central" fill="#d2fff3" fontSize="10">{label}</text></g>})}
@@ -129,6 +132,8 @@ export function NightMap(props:Props) {
     <ChipButton className="night-report-trigger" aria-label="어두운 길 제보 열기" aria-controls="walk-report" aria-expanded={props.reportOpen} title="어두운 길 제보" onClick={props.onReport}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 18v-5a6 6 0 0 1 12 0v5M4 18h16v3H4zM12 2v2M4 5l2 2M20 5l-2 2M1 12h2M21 12h2"/><path d="M9 13a3 3 0 0 1 3-3"/></svg></ChipButton>
     {props.thresholdControl&&<div className="night-map-threshold">{props.thresholdControl}</div>}
     {!instance&&<div className="night-map-error" role="status">{error||'카카오 실제 지도 불러오는 중…'}</div>}
+    </div>
+    <div className="night-map-layerbar" role="group" aria-label="지도 레이어 선택">{props.layerControls}</div>
     </div>
     </div>
     <span className="night-map-footnote">{!props.showLamps?'조명 위치 표시가 꺼져 있습니다.':props.officer?'현재 화면의 조명 좌표를 표시합니다. 노란빛은 선택 경로의 조도 추정입니다.':selectedRoute?'선택 경로에 포함된 조명만 표시합니다.':'출발·도착점을 정하면 경로에 포함된 조명만 표시합니다.'}</span>

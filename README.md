@@ -4,6 +4,8 @@
 
 민간 사용자는 선택 경로에 연결된 조명만 봅니다. 공공 사용자는 경로를 정하기 전에도 현재 지도 안의 가로등·보안등을 봅니다. 두 화면은 지도와 경로·제보 컴포넌트를 공유하며 상단 스위치로 바꿉니다. 사이렌 버튼으로 어두운 길을 제보하고 공공 화면에서 중복 제보 순위·검토·조치·내보내기를 확인합니다.
 
+지도는 헤더 아래의 화면을 채웁니다. 출발·도착 입력과 경로 비교는 왼쪽 패널, 조도 임계값은 오른쪽 위, 실측·조명·점 제보·공식 범죄주의구간 레이어 선택은 지도 하단에 있습니다. 모바일에서는 상단의 ‘출발·도착’ 버튼으로 아래 패널을 열고 접습니다. 사이렌을 누르면 제보 패널이 열립니다. 민간 조도 수치는 슬라이더 조작 중에만 보이며, 공공은 숫자로 직접 입력합니다.
+
 ## 로컬 실행
 
 Node.js 24 이상을 사용합니다. 기존 `.env.local`과 SQLite 자료를 유지합니다. 새 환경은 `.env.example`을 참고해 카카오 JavaScript 키와 허용 도메인을 설정합니다.
@@ -40,7 +42,7 @@ tests/            현재 기능의 계산·서버 회귀 검사
 
 `npm.cmd test`, `npm.cmd run build`, `npm.cmd run test:ui`, `npm.cmd run test:e2e`, `npm.cmd run test:onboarding`, `npm.cmd run test:layout`, `npm.cmd run test:crime-routing`을 사용합니다. `main`에 반영하면 기존 GitHub Actions가 테스트·빌드 후 GitHub Pages에 배포합니다.
 
-공유 제보 저장·담당자 수정·공식 범죄지도에는 별도 HTTPS Node API와 `VITE_COMMUNITY_API_URL` 설정이 필요합니다. GitHub Pages만으로 API 서버가 생성되지는 않습니다. 서버 비밀 키와 SQLite 파일은 Git에 넣지 않습니다.
+공유 제보 저장·담당자 수정·공식 범죄지도에는 별도 HTTPS Node API와 `VITE_COMMUNITY_API_URL` 설정이 필요합니다. GitHub Pages만으로 API 서버가 생성되지는 않습니다. 서버 비밀 키와 SQLite 파일은 Git에 넣지 않습니다. Render 무료 배포는 `render.yaml`과 외부 PostgreSQL `DATABASE_URL`을 사용하며, 로컬 SQLite도 계속 지원합니다.
 
 - [기능·모델 가정·집계 기준](NIGHT_WALK.md)
 - [공유 서버·담당자 인증·배포](SERVER_DEPLOYMENT.md)

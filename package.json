@@ -11,15 +11,18 @@
     "test:onboarding": "node scripts/onboarding-check.mjs",
     "test:layout": "node scripts/layout-check.mjs",
     "check:safemap": "node scripts/safemap-check.mjs",
+    "check:community": "node scripts/community-check.mjs",
     "test:crime-routing": "node scripts/crime-routing-check.mjs",
     "test:ui": "node scripts/ui-check.mjs"
   },
   "dependencies": {
     "fast-xml-parser": "^5.12.1",
+    "pg": "^8.23.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "playwright": "^1.65.2",

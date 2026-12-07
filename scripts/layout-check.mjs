@@ -13,19 +13,27 @@ try {
   await page.goto(process.env.E2E_BASE_URL||'http://127.0.0.1:5173')
   await page.getByRole('button',{name:'귀갓길 찾기',exact:true}).click()
   await page.locator('.night-overlay').waitFor({timeout:30000})
+  // Keep the layout check independent of live WMS routing; crime-routing has its own check.
+  const official=page.getByRole('checkbox',{name:/공식 범죄주의구간/})
+  if(await official.isEnabled())await official.uncheck()
   const userSwitch=page.getByRole('switch',{name:'공공 사용자 모드',exact:true})
   for(const width of [320,375,390,768,1024,1440]) {
     await page.setViewportSize({width,height:900})
     for(const officer of [false,true]) {
       await userSwitch.setChecked(officer)
+      const panelToggle=page.locator('.night-sidebar-toggle')
+      if(await panelToggle.isVisible()&&await panelToggle.getAttribute('aria-expanded')!=='true')await panelToggle.click()
       await page.getByRole('button',{name:'예시 경로',exact:true}).click()
       await page.locator('.route-option').first().waitFor({timeout:120000})
-      await page.getByRole('button',{name:'완산구 전체 보기',exact:true}).scrollIntoViewIfNeeded()
+      if(await panelToggle.isVisible())await panelToggle.click()
+      await page.evaluate(()=>scrollTo(0,0))
       const issues=await page.evaluate(()=>{
         const failures=[]
         const box=selector=>document.querySelector(selector).getBoundingClientRect()
         const overlaps=(a,b)=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1
-        const toolbar=box('.night-map-toolbar'),surface=box('.night-map-surface'),note=box('.night-map-footnote')
+        const toolbar=box('.night-map-toolbar'),surface=box('.night-map-surface'),note=box('.night-map-footnote'),frame=box('.night-map'),layers=box('.night-map-layerbar'),canvas=box('.night-map-canvas')
+        if(frame.left!==0||Math.abs(frame.width-innerWidth)>1||Math.abs(frame.bottom-innerHeight)>1)failures.push('map does not fill workspace viewport')
+        if(layers.top<canvas.bottom-1||Math.abs(layers.bottom-surface.bottom)>1)failures.push('layer bar overlaps map canvas')
         if(document.documentElement.scrollWidth>innerWidth)failures.push('horizontal page overflow')
         if(overlaps(box('.night-map-caption'),box('.night-full-area')))failures.push('map caption overlaps area button')
         if(toolbar.bottom>surface.top+1||surface.bottom>note.top+1)failures.push('map toolbar or note covers the map')

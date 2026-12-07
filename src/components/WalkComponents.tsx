@@ -2,6 +2,7 @@ import { formatNumber as meters } from '../lib/format.ts'
 import { ChipButton } from './ChipControls.tsx'
 import { RoleSwitch } from './RoleSwitch.tsx'
 import type { LitRoute, RouteComparison } from '../lib/illumination.ts'
+import { lightingDefaults } from '../lib/illumination.ts'
 
 
 export function RoleEntry({category,title,description,onClick}:{category:string;title:string;description:string;onClick:()=>void}) {
@@ -45,7 +46,7 @@ export function RouteChoicePanel({routes,lighting,hasEndpoints,selected,onSelect
         </ChipButton>)}</div>
         {lighting.comparison?.message&&<p className="night-muted">{lighting.comparison.message}</p>}
         {lighting.comparison?.crimeMessage&&<p className="night-muted crime-route-message">{lighting.comparison.crimeMessage}</p>}
-        {lighting.comparison?.shortest&&<p className="night-muted">선택 위치와 보행망 간 오차: 출발 {meters(lighting.comparison.shortest.startOffset)} m · 도착 {meters(lighting.comparison.shortest.endOffset)} m. 소요 시간은 분당 70 m 기준입니다.</p>}
+        {lighting.comparison?.shortest&&<p className="night-muted">선택 위치와 보행망 간 오차: 출발 {meters(lighting.comparison.shortest.startOffset)} m · 도착 {meters(lighting.comparison.shortest.endOffset)} m. 소요 시간은 분당 {lightingDefaults.walkingMetersPerMinute} m 기준입니다.</p>}
       </>}
   </section>
 }

@@ -1,0 +1,31 @@
+# Free API service. DATABASE_URL must point to an external persistent PostgreSQL database.
+services:
+  - type: web
+    name: jeonju-night-walk-api
+    runtime: node
+    repo: https://github.com/yg23191/jeonju-night-walk
+    branch: main
+    region: singapore
+    plan: free
+    numInstances: 1
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci --omit=dev
+    startCommand: npm run serve
+    healthCheckPath: /api/community/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DATABASE_URL
+        sync: false
+      - key: COMMUNITY_ALLOWED_ORIGIN
+        value: https://yg23191.github.io
+      - key: OFFICER_USERNAME
+        value: reviewer
+      - key: OFFICER_PASSWORD
+        generateValue: true
+      - key: SAFEMAP_SERVICE_KEY
+        sync: false

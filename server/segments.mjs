@@ -2,22 +2,18 @@ import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypt
 import { RoadGraph, NETWORK_VERSION } from '../src/lib/roadGraph.ts'
 import { aggregateReports, validateParts, validateQuery, recentQuery, rankingCsv, rankingGeoJson, reviewStates, actionTypes } from '../src/lib/segmentReports.ts'
 import { distance } from '../src/lib/gis.ts'
+import { createSqliteStore } from './storage.mjs'
 
 const digest = value => createHash('sha256').update(value).digest('hex')
 const same = (a, b) => timingSafeEqual(Buffer.from(digest(a)), Buffer.from(digest(b)))
-export function createSegmentService({ db, network, places = [], username = process.env.OFFICER_USERNAME || 'reviewer', password = process.env.OFFICER_PASSWORD,
+export function createSegmentService({ db, store = createSqliteStore(db), network, places = [], username = process.env.OFFICER_USERNAME || 'reviewer', password = process.env.OFFICER_PASSWORD,
   passwordHash = process.env.OFFICER_PASSWORD_SCRYPT, now = () => new Date().toISOString() }) {
   const graph = new RoadGraph(network)
+  const publicPlaces=places.filter(([,category])=>/school|government|community|police|library|park|hospital|religio|college|public|post_office|education/.test(category))
   const sessions = new Map(), attempts = new Map()
-  db.exec(`CREATE TABLE IF NOT EXISTS segment_reports (
-    id TEXT PRIMARY KEY, client TEXT NOT NULL, reason TEXT NOT NULL, parts TEXT NOT NULL,
-    created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0
-  ) STRICT;
-  CREATE INDEX IF NOT EXISTS segment_report_period ON segment_reports(created_at);
-  CREATE TABLE IF NOT EXISTS segment_reviews (unit_id TEXT PRIMARY KEY, content TEXT NOT NULL) STRICT;
-  CREATE TABLE IF NOT EXISTS segment_audit (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, target TEXT NOT NULL, actor TEXT NOT NULL, at TEXT NOT NULL, content TEXT NOT NULL) STRICT;`)
-  const allReports = () => db.prepare('SELECT * FROM segment_reports').all().map(row => ({ id: row.id, client: row.client, reason: row.reason, parts: JSON.parse(row.parts), createdAt: row.created_at, updatedAt: row.updated_at, deleted: Boolean(row.deleted) }))
-  const audit = (kind, target, actor, content) => db.prepare('INSERT INTO segment_audit(kind,target,actor,at,content) VALUES(?,?,?,?,?)').run(kind,target,actor,now(),JSON.stringify(content))
+  const reportValue = row => ({ id: row.id, client: row.client, reason: row.reason, parts: JSON.parse(row.parts), createdAt: row.created_at, updatedAt: row.updated_at, deleted: Boolean(row.deleted) })
+  const allReports = async () => (await store.reports()).map(reportValue)
+  const audit = (kind, target, actor, content) => store.audit(kind,target,actor,now(),content)
   function client(req) {
     const value = req.headers['x-report-client']
     return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value) ? digest(value) : undefined
@@ -31,13 +27,13 @@ export function createSegmentService({ db, network, places = [], username = proc
     const defaults = recentQuery(30, now())
     return validateQuery({ from: url.searchParams.get('from') || defaults.from, to: url.searchParams.get('to') || defaults.to, binMeters: Number(url.searchParams.get('binMeters') || 10) })
   }
-  function snapshot(query) {
-    const reviews = new Map(db.prepare('SELECT * FROM segment_reviews').all().map(row => [row.unit_id, JSON.parse(row.content)]))
-    const rows = aggregateReports(graph, allReports(), query).map(row => {
+  async function snapshot(query) {
+    const [reviewRows,reports]=await Promise.all([store.reviews(),allReports()])
+    const reviews = new Map(reviewRows.map(row => [row.unit_id, JSON.parse(row.content)]))
+    const rows = aggregateReports(graph, reports, query).map(row => {
       const center = [(row.line[0][0]+row.line[1][0])/2,(row.line[0][1]+row.line[1][1])/2]
       let label = '', gap = Infinity
-      for (const [name, category, point] of places) {
-        if (!/school|government|community|police|library|park|hospital|religio|college|public|post_office|education/.test(category)) continue
+      for (const [name, , point] of publicPlaces) {
         const d = distance(center, point)
         if (d < gap) { gap = d; label = `${name} 인근${d>100?` (약 ${Math.round(d)} m)`:''}` }
       }
@@ -68,7 +64,7 @@ export function createSegmentService({ db, network, places = [], username = proc
           attempts.delete(address)
           const token = randomBytes(32).toString('hex'), until = time + 8 * 3600000
           sessions.set(digest(token),{username,until})
-          audit('login','session',username,{})
+          await audit('login','session',username,{})
           reply(res,200,{token,username,expiresAt:new Date(until).toISOString()}); return true
         }
         if (req.method === 'POST' && path === 'officer/logout') {
@@ -76,23 +72,23 @@ export function createSegmentService({ db, network, places = [], username = proc
           if (token) sessions.delete(digest(token))
           reply(res,200,{ok:true}); return true
         }
-        if (req.method === 'GET' && path === 'rankings') { reply(res,200,snapshot(queryOf(url))); return true }
+        if (req.method === 'GET' && path === 'rankings') { reply(res,200,await snapshot(queryOf(url))); return true }
         if (req.method === 'GET' && path === 'reviews') {
-          reply(res,200,db.prepare('SELECT content FROM segment_reviews').all().map(row=>JSON.parse(row.content))); return true
+          reply(res,200,(await store.reviews()).map(row=>JSON.parse(row.content))); return true
         }
         if (req.method === 'GET' && (path === 'rankings.csv' || path === 'rankings.geojson')) {
-          const { rows, query, generatedAt } = snapshot(queryOf(url))
+          const { rows, query, generatedAt } = await snapshot(queryOf(url))
           res.writeHead(200,{'Content-Type':path.endsWith('.csv')?'text/csv; charset=utf-8':'application/geo+json; charset=utf-8','Cache-Control':'no-store','Content-Disposition':`attachment; filename="wansan-${query.from}-${query.to}.${path.endsWith('.csv')?'csv':'geojson'}"`})
           res.end(path.endsWith('.csv')?rankingCsv(rows,query,generatedAt):JSON.stringify(rankingGeoJson(rows,query,generatedAt))); return true
         }
         if (req.method === 'GET' && path === 'segments/mine') {
           const owner = client(req)
           if (!owner) { reply(res,401,{code:'client_required'}); return true }
-          reply(res,200,allReports().filter(report => report.client === owner && !report.deleted).map(({client,...report})=>report)); return true
+          reply(res,200,(await store.ownedReports(owner)).map(reportValue).map(({client,...report})=>report)); return true
         }
         if (req.method === 'GET' && path === 'officer/audit') {
           if (!officer(req)) { reply(res,401,{code:'officer_required'}); return true }
-          reply(res,200,db.prepare('SELECT * FROM segment_audit ORDER BY id DESC LIMIT 200').all()); return true
+          reply(res,200,await store.audits()); return true
         }
         if (path === 'segments' || /^segments\/[0-9a-f-]{36}$/i.test(path)) {
           if (!['POST','PATCH','DELETE'].includes(req.method)) { reply(res,405,{code:'method_not_allowed'}); return true }
@@ -101,29 +97,30 @@ export function createSegmentService({ db, network, places = [], username = proc
           const body = req.method === 'DELETE' ? {} : await readJson(req)
           const id = path === 'segments' ? body?.id : path.split('/')[1]
           if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/i.test(id)) throw new Error('invalid_report')
-          const old = db.prepare('SELECT * FROM segment_reports WHERE id=?').get(id)
-          if (old && old.client !== owner) { reply(res,403,{code:'report_owner_required'}); return true }
-          if (req.method === 'POST' && old) {
-            // Idempotency includes the full payload; a conflicting reuse is an error.
-            const parts = validateParts(graph,body.parts)
-            if (old.deleted || old.reason !== body.reason || old.parts !== JSON.stringify(parts)) { reply(res,409,{code:'id_conflict'}); return true }
-            reply(res,200,{id,createdAt:old.created_at,duplicate:true}); return true
-          }
-          if (req.method !== 'POST' && (!old || old.deleted)) { reply(res,404,{code:'not_found'}); return true }
-          db.exec('BEGIN IMMEDIATE')
-          try {
-            if (req.method === 'DELETE') {
-              db.prepare('UPDATE segment_reports SET deleted=1,updated_at=? WHERE id=?').run(now(),id); audit('delete',id,owner,{previous:old})
-            } else {
-              if (body.networkVersion !== NETWORK_VERSION || !['dark','uneasy','both'].includes(body.reason)) throw new Error('invalid_report')
-              const parts = validateParts(graph,body.parts)
-              if (req.method === 'POST') db.prepare('INSERT INTO segment_reports(id,client,reason,parts,created_at,updated_at) VALUES(?,?,?,?,?,?)').run(id,owner,body.reason,JSON.stringify(parts),now(),now())
-              else db.prepare('UPDATE segment_reports SET reason=?,parts=?,updated_at=? WHERE id=?').run(body.reason,JSON.stringify(parts),now(),id)
-              audit(req.method === 'POST'?'create':'edit',id,owner,{reason:body.reason,parts,previous:old})
+          const result=await store.transaction(async tx=>{
+            await tx.lock('report:'+id)
+            const old=await tx.report(id)
+            if(old&&old.client!==owner)return{status:403,body:{code:'report_owner_required'}}
+            if(req.method==='POST'&&old){
+              const parts=validateParts(graph,body.parts)
+              if(old.deleted||old.reason!==body.reason||old.parts!==JSON.stringify(parts)||body.networkVersion!==NETWORK_VERSION)return{status:409,body:{code:'id_conflict'}}
+              return{status:200,body:{id,createdAt:old.created_at,duplicate:true}}
             }
-            db.exec('COMMIT')
-          } catch(error) { db.exec('ROLLBACK'); throw error }
-          reply(res,200,{id,createdAt:old?.created_at || now(),ok:true}); return true
+            if(req.method!=='POST'&&(!old||old.deleted))return{status:404,body:{code:'not_found'}}
+            const at=now()
+            if(req.method==='DELETE'){
+              await tx.deleteReport(id,at)
+              await tx.audit('delete',id,owner,at,{previous:old})
+            }else{
+              if(body.networkVersion!==NETWORK_VERSION||!['dark','uneasy','both'].includes(body.reason))throw new Error('invalid_report')
+              const parts=validateParts(graph,body.parts)
+              if(req.method==='POST')await tx.insertReport(id,owner,body.reason,parts,at)
+              else await tx.updateReport(id,body.reason,parts,at)
+              await tx.audit(req.method==='POST'?'create':'edit',id,owner,at,{reason:body.reason,parts,previous:old})
+            }
+            return{status:200,body:{id,createdAt:old?.created_at||at,ok:true}}
+          })
+          reply(res,result.status,result.body);return true
         }
         if (req.method === 'PUT' && path === 'reviews') {
           const actor = officer(req)
@@ -136,17 +133,18 @@ export function createSegmentService({ db, network, places = [], username = proc
             (body.lux !== null && (!Number.isFinite(body.lux) || body.lux < 0 || body.lux > 200000))) throw new Error('invalid_review')
           const validDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) && Date.parse(value) <= Date.parse(now()) + 300000
           if ((body.lux !== null && !validDate(body.measuredAt)) || (body.lightStatus !== 'unknown' && !validDate(body.confirmedAt))) throw new Error('invalid_review')
-          const previous = db.prepare('SELECT content FROM segment_reviews WHERE unit_id=?').get(body.unitId)
-          const version = previous ? JSON.parse(previous.content).version : 0
-          if (body.expectedVersion !== version) { reply(res,409,{code:'review_conflict'}); return true }
-          const review = { unitId:body.unitId,status:body.status,action:body.action,note:body.note,officer:actor,updatedAt:now(),version:version+1,
-            lux:body.lux,measuredAt:body.lux === null?'':new Date(body.measuredAt).toISOString(),lightStatus:body.lightStatus,confirmedAt:body.lightStatus==='unknown'?'':new Date(body.confirmedAt).toISOString() }
-          db.exec('BEGIN IMMEDIATE')
-          try {
-            db.prepare('INSERT INTO segment_reviews VALUES(?,?) ON CONFLICT(unit_id) DO UPDATE SET content=excluded.content').run(body.unitId,JSON.stringify(review))
-            audit('review',body.unitId,actor,{review,previous:previous && JSON.parse(previous.content)}); db.exec('COMMIT')
-          } catch(error) { db.exec('ROLLBACK'); throw error }
-          reply(res,200,review); return true
+          const result=await store.transaction(async tx=>{
+            await tx.lock('review:'+body.unitId)
+            const previous=await tx.review(body.unitId)
+            const version=previous?JSON.parse(previous.content).version:0
+            if(body.expectedVersion!==version)return{status:409,body:{code:'review_conflict'}}
+            const review={unitId:body.unitId,status:body.status,action:body.action,note:body.note,officer:actor,updatedAt:now(),version:version+1,
+              lux:body.lux,measuredAt:body.lux===null?'':new Date(body.measuredAt).toISOString(),lightStatus:body.lightStatus,confirmedAt:body.lightStatus==='unknown'?'':new Date(body.confirmedAt).toISOString()}
+            await tx.saveReview(body.unitId,review)
+            await tx.audit('review',body.unitId,actor,now(),{review,previous:previous&&JSON.parse(previous.content)})
+            return{status:200,body:review}
+          })
+          reply(res,result.status,result.body);return true
         }
         reply(res,404,{code:'not_found'}); return true
       } catch(error) { if (/^invalid_/.test(error.message)) { reply(res,400,{code:error.message}); return true } throw error }

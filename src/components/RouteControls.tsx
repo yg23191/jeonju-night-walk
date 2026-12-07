@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ChipButton } from './ChipControls.tsx'
 import type { Point } from '../lib/gis.ts'
 import type { Place } from '../lib/locationData.ts'
+import { luxThreshold } from '../lib/settings.ts'
 
 export interface Endpoint { point:Point; name:string }
 interface EndpointProps {
@@ -19,6 +20,34 @@ export function EndpointPanel({from,to,picking,search,matches,ready,onPicking,on
         </section>
 }
 
-export function ThresholdControl({threshold,onChange}:{threshold:number;onChange:(value:number)=>void}) {
-  return <section className="night-card threshold-panel"><div className="section-title"><h2>조도 임계값</h2><strong className="threshold-value">{threshold.toFixed(1)} <small>lx</small></strong></div><input className="lux-slider" type="range" aria-label="조도 임계값 lx" min="0.5" max="20" step="0.5" value={threshold} onChange={e=>onChange(Number(e.target.value))}/><div className="slider-labels"><span>0.5 lx</span><span>기본 5 lx</span><span>20 lx</span></div></section>
+const thresholdKeys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'])
+
+export function ThresholdControl({threshold,officer,onChange}:{threshold:number;officer:boolean;onChange:(value:number)=>void}) {
+  const [interacting,setInteracting]=useState(false)
+  const [draft,setDraft]=useState(String(threshold))
+  useEffect(()=>{setDraft(String(threshold))},[threshold,officer])
+
+  if(officer)return <section className="night-card threshold-panel threshold-panel--input">
+    <input className="lux-input" type="number" aria-label="조도 임계값 lx" title="조도 임계값" min={luxThreshold.min} max={luxThreshold.max} step={luxThreshold.step} value={draft}
+      onChange={e=>{
+        setDraft(e.target.value)
+        if(e.target.value!==''&&e.target.validity.valid)onChange(e.target.valueAsNumber)
+      }}
+      onBlur={()=>setDraft(String(threshold))}
+      onKeyDown={e=>{
+        if(e.key==='Escape')setDraft(String(threshold))
+        if(e.key==='Enter'||e.key==='Escape')e.currentTarget.blur()
+      }}/>
+    <span aria-hidden="true">lx</span>
+  </section>
+
+  return <section className={'night-card threshold-panel'+(interacting?' is-adjusting':'')}>
+    <div className="section-title"><h2>조도 임계값</h2><output className="threshold-value" aria-hidden="true">{threshold.toFixed(1)} <small>lx</small></output></div>
+    <input className="lux-slider" type="range" aria-label="조도 임계값 lx" min={luxThreshold.min} max={luxThreshold.max} step={luxThreshold.step} value={threshold}
+      onChange={e=>onChange(Number(e.target.value))}
+      onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);setInteracting(true)}}
+      onPointerUp={()=>setInteracting(false)} onPointerCancel={()=>setInteracting(false)} onLostPointerCapture={()=>setInteracting(false)}
+      onKeyDown={e=>{if(thresholdKeys.has(e.key))setInteracting(true)}}
+      onKeyUp={e=>{if(thresholdKeys.has(e.key))setInteracting(false)}} onBlur={()=>setInteracting(false)}/>
+  </section>
 }

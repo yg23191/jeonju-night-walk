@@ -1,11 +1,11 @@
 import { createServer } from 'node:http'
-import { createReadStream, existsSync, mkdirSync, statSync, readFileSync } from 'node:fs'
-import { dirname, extname, resolve, sep } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { createReadStream, existsSync, statSync, readFileSync } from 'node:fs'
+import { extname, resolve, sep } from 'node:path'
 import { reportCell, reportCellKey } from '../src/lib/reportLocations.ts'
 import { configuredLampSources, officialLampPositions } from './jeonju-lamps.mjs'
 import { safemapTile } from './safemap.mjs'
 import { createSegmentService } from './segments.mjs'
+import { openCommunityStore } from './storage.mjs'
 
 for (const file of ['.env.local', '.env']) {
   if (existsSync(file)) process.loadEnvFile(file)
@@ -15,25 +15,10 @@ const publicOrigin = process.env.COMMUNITY_ALLOWED_ORIGIN || 'https://yg23191.gi
 const port = Number(process.env.PORT || 8787)
 const dist = resolve('dist')
 const filename = resolve(process.env.COMMUNITY_DB_FILE || '.community/reports.sqlite')
-mkdirSync(dirname(filename), { recursive: true })
-const db = new DatabaseSync(filename)
-const segments = createSegmentService({ db,
+const store = await openCommunityStore({databaseUrl:process.env.DATABASE_URL,filename,render:process.env.RENDER==='true'})
+const segments = createSegmentService({ store,
   network: JSON.parse(readFileSync('public/data/wansan-walking.json', 'utf8')),
   places: JSON.parse(readFileSync('public/data/wansan-places.json', 'utf8')) })
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  CREATE TABLE IF NOT EXISTS reports (
-    submission_id TEXT PRIMARY KEY,
-    cell TEXT NOT NULL,
-    lng REAL NOT NULL,
-    lat REAL NOT NULL
-  ) STRICT;
-  CREATE INDEX IF NOT EXISTS reports_by_cell ON reports(cell);
-`)
-const addReport = db.prepare('INSERT OR IGNORE INTO reports VALUES (?, ?, ?, ?)')
-const reportById = db.prepare('SELECT cell FROM reports WHERE submission_id = ?')
-const countCell = db.prepare('SELECT count(*) AS count FROM reports WHERE cell = ?')
-const groupedReports = db.prepare('SELECT lng, lat, count(*) AS count FROM reports GROUP BY cell')
 const safeMapKey = process.env.SAFEMAP_SERVICE_KEY?.trim()
 const reportLimits = new Map()
 const maxBody = 32768
@@ -92,6 +77,10 @@ async function handle(req, res) {
       res.writeHead(204, { 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Report-Client' })
       return res.end()
     }
+    if (req.method === 'GET' && url.pathname === '/api/community/health') {
+      await store.health()
+      return reply(res, 200, { status: 'ok' })
+    }
     if (req.method === 'GET' && url.pathname === '/api/community/settings') {
       return reply(res, 200, { safemap: Boolean(safeMapKey), lamps: configuredLampSources(), ...segments.settings })
     }
@@ -99,7 +88,7 @@ async function handle(req, res) {
       return reply(res, 200, await officialLampPositions())
     }
     if (req.method === 'GET' && url.pathname === '/api/community/reports') {
-      return reply(res, 200, groupedReports.all().map(({ lng, lat, count }) => ({ point: [lng, lat], count })))
+      return reply(res, 200, await store.points())
     }
     if (req.method === 'POST' && url.pathname === '/api/community/reports') {
       if (!/^application\/json\b/.test(req.headers['content-type'] || '')) return reply(res, 415, { code: 'json_required' })
@@ -111,9 +100,9 @@ async function handle(req, res) {
         return reply(res, 400, { code: 'invalid_report' })
       }
       const cell = reportCellKey(point)
-      addReport.run(id, cell, ...point)
-      if (reportById.get(id)?.cell !== cell) return reply(res, 409, { code: 'invalid_report' })
-      return reply(res, 200, { point, count: countCell.get(cell).count })
+      await store.addPoint(id, cell, point)
+      if ((await store.point(id))?.cell !== cell) return reply(res, 409, { code: 'invalid_report' })
+      return reply(res, 200, { point, count: await store.pointCount(cell) })
     }
     if (req.method === 'GET' && url.pathname === '/api/community/crime-map') return sendSafemap(url, res)
     if (!['GET','HEAD'].includes(req.method) && !/^application\/json\b/.test(req.headers['content-type'] || '') && req.method !== 'DELETE') return reply(res,415,{code:'json_required'})
@@ -133,9 +122,18 @@ async function handle(req, res) {
   createReadStream(file).pipe(res)
 }
 
-createServer((req, res) => {
+const server = createServer((req, res) => {
   handle(req, res).catch(() => {
     if (!res.headersSent) reply(res, 500, { code: 'server_error' })
     else res.destroy()
   })
-}).listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Community API listening on port ${port}`))
+})
+server.listen(port, process.env.HOST || '127.0.0.1', () => console.log(`Community API listening on port ${server.address().port}`))
+let closing = false
+function shutdown() {
+  if (closing) return
+  closing = true
+  server.close(() => {store.close().catch(()=>{process.exitCode=1})})
+}
+process.once('SIGTERM', shutdown)
+process.once('SIGINT', shutdown)

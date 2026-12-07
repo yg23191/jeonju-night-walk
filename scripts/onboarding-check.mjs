@@ -51,7 +51,7 @@ try {
   await page.getByRole('button',{name:'어두운 길 제보 닫기',exact:true}).click()
   const userSwitch=page.getByRole('switch',{name:'공공 사용자 모드',exact:true})
   const mapNode=await page.locator('.night-basemap').elementHandle()
-  const search=page.getByPlaceholder('전주시청, 학교, 공원…'),threshold=page.getByRole('slider',{name:'조도 임계값 lx'})
+  const search=page.getByPlaceholder('전주시청, 학교, 공원…'),threshold=page.getByLabel('조도 임계값 lx',{exact:true})
   await search.fill('전주시청')
   await threshold.focus();await page.keyboard.press('ArrowRight')
   const retainedThreshold=await threshold.inputValue()
