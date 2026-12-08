@@ -24,23 +24,25 @@ Vite의 `/api/community` 요청은 기본 `127.0.0.1:8787` 공유 서버로 프�
 
 현재는 서버 관리자가 지정한 담당자 계정 1개를 지원합니다. 8시간짜리 난수 Bearer 세션을 발급하고 브라우저 메모리와 서버 메모리에만 보관합니다. 로그아웃·만료·서버 재시작 후에는 다시 로그인합니다. 공개 열람과 담당자 수정 권한은 서버에서 구분하며 계정/비밀번호 로그인 시도와 일반 변경 요청에는 별도 제한을 둡니다. 여러 담당자의 개별 계정과 조직 SSO는 별도 확장 범위입니다.
 
-## Render 무료 배포 + 외부 PostgreSQL
+## Render 무료 배포 + PostgreSQL
 
-[render.yaml](render.yaml)은 무료 Render API 전용 구성입니다. 프론트는 기존 GitHub Pages에 둡니다. Render 연동과 Neon 연동을 설치·인증하거나, 기존 계정의 서버 인증 및 DB 연결을 제공해야 실제 리소스를 생성할 수 있습니다. 파일만 준비한 상태에서는 서버나 공개 URL이 생성되지 않습니다.
+[render.yaml](render.yaml)은 무료 Render API 전용 구성입니다. 프론트는 기존 GitHub Pages에 둡니다. 현재 구성은 같은 워크스페이스의 `jeonju-night-walk-db`에 연결 문자열을 비공개 참조합니다. 이 DB는 사용자가 선택한 **30일 만료 Render Free PostgreSQL**이며 장기 저장소가 아닙니다. 다른 워크스페이스에서는 같은 이름의 DB를 먼저 만들거나 `DATABASE_URL`을 외부 PostgreSQL 주소로 설정해야 합니다.
+
+현재 DB 만료 시각은 **2027-01-07 13:32 한국 시간**입니다. 만료 전에 전체 PostgreSQL 덤프를 안전한 위치에 보관하고, Neon 등 이전 대상에 복원한 다음 `DATABASE_URL`을 바꾸고 상태 검사·집계·내보내기를 검증합니다. CSV·GeoJSON만으로는 담당자 감사 기록 등 DB 전체를 복원할 수 없습니다. 자동 유료 전환은 설정하지 않습니다.
 
 - 서버: Render Free, Node.js 24, Singapore, 인스턴스 1개. 빌드 `npm ci --omit=dev`, 실행 `npm run serve`.
-- 저장소: Neon Free PostgreSQL 등 외부 영구 DB. Render 로컬 디스크에는 제보를 저장하지 않습니다. `DATABASE_URL`이 없는 Render 환경에서는 시작을 거부합니다.
+- 저장소: 현재 Render Free PostgreSQL(30일 만료), 이후 Neon Free PostgreSQL 등 외부 DB로 이전 가능. Render 로컬 디스크에는 제보를 저장하지 않습니다. `DATABASE_URL`이 없는 Render 환경에서는 시작을 거부합니다.
 - 호스트와 포트: `HOST=0.0.0.0`과 Render 제공 `PORT`를 사용합니다.
 - 상태 검사: `/api/community/health`가 실제 DB에 연결해 확인합니다.
-- DB 연결: 서버만 `DATABASE_URL`을 사용합니다. PostgreSQL 연결 풀은 최대 3개이며 외부 DB의 TLS 인증서를 검증합니다. Neon에서 복사한 실제 연결 주소를 사용하고 호스트명을 추측하지 않습니다.
+- DB 연결: 서버만 `DATABASE_URL`을 사용합니다. PostgreSQL 연결 풀은 최대 3개이며 외부 DB의 TLS 인증서를 검증합니다. Render 내부 단축 호스트는 플랫폼이 제공하는 자체 서명 인증서로 TLS 암호화합니다. 이 예외는 Render 실행 환경과 `dpg-…-a` 형식의 내부 호스트에 한정하며 외부 주소에는 적용하지 않습니다. 연결 주소는 플랫폼 참조나 실제 제공된 값을 사용하고 호스트명을 추측하지 않습니다.
 - 데이터 접근: `night_walk` 전용 스키마를 사용합니다. DB 연결 문자열이나 담당자 비밀번호를 프론트·공개 Data API에 전달하지 않습니다.
 
-무료 Render 서버는 요청이 없으면 절전 후 다시 시작하므로 첫 요청이 지연될 수 있습니다. 외부 DB에 저장한 제보는 Render 재시작과 별개로 유지됩니다. 무료 DB도 저장량·사용량 제한이 있으며, 무료 범위를 넘어 유료로 변경하지 않습니다. Render Free PostgreSQL은 만료 제한이 있으므로 이 구성의 장기 저장소로 사용하지 않습니다. [Render 무료 제한](https://render.com/docs/free) · [Neon 무료 구성](https://neon.com/docs/introduction/plans)
+무료 Render 서버는 요청이 없으면 절전 후 다시 시작하므로 첫 요청이 지연될 수 있습니다. 별도 PostgreSQL에 저장한 제보는 API 서버 재시작과 별개로 유지되지만 DB 자체의 만료에는 해당하지 않습니다. 무료 DB도 저장량·사용량 제한이 있으며, 무료 범위를 넘어 유료로 변경하지 않습니다. [Render 무료 제한](https://render.com/docs/free) · [Neon 무료 구성](https://neon.com/docs/introduction/plans)
 
 1. 서버 변경과 `render.yaml`을 GitHub 배포 대상 브랜치에 반영합니다. 사용자에게 배포를 요청받은 범위만 반영하고 원본 실측·비밀 파일을 제외합니다.
-2. Neon 무료 프로젝트를 만들고 서버 전용 PostgreSQL 연결 주소를 확보합니다. 프로젝트 소유 계정이 실제로 사용할 수 있는 주소여야 합니다. 기존 PostgreSQL도 사용할 수 있습니다. 로컬 SQLite 데이터가 자동으로 이관되지는 않습니다.
+2. 현재 구성은 같은 Singapore 리전의 기존 Render 무료 DB를 참조합니다. 외부 DB로 이전할 때는 실제 서버 전용 PostgreSQL 연결 주소를 확보합니다. 로컬 SQLite 데이터가 자동으로 이관되지는 않습니다.
 3. Render에서 `New → Blueprint`로 `yg23191/jeonju-night-walk`의 `main`을 지정합니다. Free 플랜이고 유료 디스크가 없는지 검토합니다.
-4. Render 비밀 환경변수 `DATABASE_URL`에 외부 DB 주소, `SAFEMAP_SERVICE_KEY`에 기존 발급 키를 설정합니다. 둘 다 `VITE_*` 변수로 만들지 않습니다. 담당자 계정은 `OFFICER_USERNAME`, 비밀번호는 `OFFICER_PASSWORD`이며 Blueprint가 비밀번호를 난수로 생성합니다. 비밀번호는 Render Environment에서 관리합니다.
+4. 현재 `DATABASE_URL`은 DB 참조로 자동 설정됩니다. `SAFEMAP_SERVICE_KEY`에는 기존 발급 키를 설정합니다. 외부 DB로 이전할 때는 Blueprint의 DB 참조도 제거하고 서버 비밀 환경변수로 연결 주소를 설정합니다. 둘 다 `VITE_*` 변수로 만들지 않습니다. 담당자 계정은 `OFFICER_USERNAME`, 비밀번호는 `OFFICER_PASSWORD`이며 Blueprint가 비밀번호를 난수로 생성합니다. 비밀번호는 Render Environment에서 관리합니다.
 5. 배포가 `Live`가 되면 실제 발급된 `https://…onrender.com` 원본 주소로 검사합니다.
 
    ```powershell

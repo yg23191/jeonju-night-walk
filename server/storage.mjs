@@ -83,7 +83,11 @@ export async function openCommunityStore({databaseUrl,filename,render=false}) {
     // TLS options in connection URLs otherwise override pg's certificate verification.
     for(const key of ['sslmode','sslcert','sslkey','sslrootcert'])url.searchParams.delete(key)
     const loopback=['localhost','127.0.0.1','[::1]'].includes(url.hostname)
-    const pool=new pg.Pool({connectionString:url.href,ssl:loopback?false:{rejectUnauthorized:true},max:3,idleTimeoutMillis:10000,connectionTimeoutMillis:10000})
+    // Render's private database endpoint uses a self-signed TLS certificate.
+    // This exception is restricted to Render's internal short hostname; public
+    // database endpoints continue to require a trusted certificate.
+    const renderInternal=render&&/^dpg-[a-z0-9]+-[a-z]$/.test(url.hostname)
+    const pool=new pg.Pool({connectionString:url.href,ssl:loopback?false:{rejectUnauthorized:!renderInternal},max:3,idleTimeoutMillis:10000,connectionTimeoutMillis:10000})
     pool.on('error',()=>console.error('Community database connection interrupted'))
     try{return await createPostgresStore(pool)}catch{await pool.end();throw new Error('Community database unavailable; check DATABASE_URL and database permissions')}
   }

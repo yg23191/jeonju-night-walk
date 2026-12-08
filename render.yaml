@@ -1,4 +1,5 @@
-# Free API service. DATABASE_URL must point to an external persistent PostgreSQL database.
+# Free API service connected to the existing 30-day Render Free PostgreSQL database.
+# Before the database expires, export its contents and replace DATABASE_URL.
 services:
   - type: web
     name: jeonju-night-walk-api
@@ -20,7 +21,9 @@ services:
       - key: HOST
         value: 0.0.0.0
       - key: DATABASE_URL
-        sync: false
+        fromDatabase:
+          name: jeonju-night-walk-db
+          property: connectionString
       - key: COMMUNITY_ALLOWED_ORIGIN
         value: https://yg23191.github.io
       - key: OFFICER_USERNAME
