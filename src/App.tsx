@@ -38,6 +38,8 @@ import { pointToLineDistance } from './lib/routeGeometry.ts'
 
 const survey=validateSurvey(surveyJson)
 const surveyPlaces=surveyEndpointPlaces(survey.roads)
+const exampleFrom=surveyEndpointPlaces(survey.roads.filter(road=>road.id==='1A-S2')).at(-1)
+const exampleTo=surveyEndpointPlaces(survey.roads.filter(road=>road.id==='2A-S1')).at(0)
 const errorText=(e:unknown)=>{
   const code=e instanceof Error?e.message:''
   return ({officer_required:'담당자 로그인이 필요합니다.',login_failed:'계정 또는 비밀번호를 확인해 주세요.',review_conflict:'다른 담당자가 먼저 수정했습니다. 새로고침 후 다시 확인해 주세요.',too_many_reports:'요청이 많습니다. 잠시 후 다시 시도해 주세요.',login_rate_limited:'로그인 시도가 많습니다. 15분 뒤 다시 시도해 주세요.',report_owner_required:'이 브라우저에서 등록한 제보만 수정·삭제할 수 있습니다.'} as Record<string,string>)[code]||'요청을 완료하지 못했습니다. 공유 서버 연결과 입력값을 확인해 주세요.'
@@ -164,7 +166,12 @@ function NightWorkspace({officer,onRoleChange}:{officer:boolean;onRoleChange:(of
   const layerControls=<div className="night-layer-tools"><ChipCheckbox checked={showSurvey} onChange={e=>setShowSurvey(e.target.checked)}>용머리 실측 구간</ChipCheckbox><ChipCheckbox checked={showLamps} onChange={e=>setShowLamps(e.target.checked)}>가로등·보안등 위치</ChipCheckbox><ChipCheckbox checked={showPoints} onChange={e=>setShowPoints(e.target.checked)}>기존 점 제보</ChipCheckbox><ChipCheckbox checked={showCrime} disabled={!reports.safemap} onChange={e=>setShowCrime(e.target.checked)}>공식 범죄주의구간{!reports.safemap?' · 서버 키 미설정':''}</ChipCheckbox></div>
   const endpointPanel=<EndpointPanel from={from} to={to} picking={picking} search={search} matches={matches} ready={Boolean(network)} onPicking={setPicking} onSearch={setSearch}
     onPlace={chooseEndpoint}
-    onExample={()=>{setFrom({point:[127.147983,35.824229],name:'전주시청'});setTo({point:[127.149739,35.815119],name:'경기전'})}}
+    onExample={()=>{
+      if(!exampleFrom||!exampleTo){setNotice('예시 경로의 조사 지점을 찾지 못했습니다. 지도에서 출발과 도착을 선택해 주세요.');return}
+      setFrom({point:exampleFrom[2],name:exampleFrom[0]});setTo({point:exampleTo[2],name:exampleTo[0]})
+      setThreshold(luxThreshold.initial);setSearch('');setShowSurvey(true);setShowLamps(true);setShowCrime(true)
+      setReportOpen(false);setSidebarOpen(true)
+    }}
     onSwap={()=>{setFrom(to);setTo(from)}} onReset={()=>{setFrom(undefined);setTo(undefined);setPicking('from')}}>
     {from&&to&&<RouteChoicePanel routes={routes} lighting={lighting} hasEndpoints crimeBusy={crime.busy} crimeError={crime.error} selected={selectedRoute} onSelect={setSelectedRoute}/>}
   </EndpointPanel>

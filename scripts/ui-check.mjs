@@ -48,6 +48,7 @@ try {
   const official=page.getByRole('checkbox',{name:/공식 범죄주의구간/})
   if(await official.isEnabled())await official.uncheck()
   await page.getByRole('button',{name:'예시 경로',exact:true}).click()
+  if(await official.isEnabled())await official.uncheck()
   await page.locator('.endpoint-panel > .route-comparison .route-option').first().waitFor({timeout:120000})
   const slider=page.getByRole('slider',{name:'조도 임계값 lx'})
   const threshold=page.getByLabel('조도 임계값 lx',{exact:true}),value=page.locator('.threshold-value')
@@ -71,7 +72,7 @@ try {
   await slider.fill('0.5')
   await page.locator('.route-option[aria-pressed=true]').filter({hasText:'밝기 우선'}).waitFor({timeout:60000})
   await slider.fill('5')
-  await page.locator('.route-option[aria-pressed=true]').filter({hasText:'최단 경로'}).waitFor({timeout:60000})
+  await page.locator('.route-option[aria-pressed=true]').filter({hasText:'밝기 우선'}).waitFor({timeout:60000})
   await userSwitch.check()
   assert.equal(await slider.count(),0,'public control contains only a numeric input')
   const numeric=page.getByRole('spinbutton',{name:'조도 임계값 lx'})
@@ -84,7 +85,7 @@ try {
   }
   await numeric.fill('5')
   await numeric.press('Enter')
-  await page.locator('.route-option[aria-pressed=true]').filter({hasText:'최단 경로'}).waitFor({timeout:60000})
+  await page.locator('.route-option[aria-pressed=true]').filter({hasText:'밝기 우선'}).waitFor({timeout:60000})
   for(const width of [320,390,600,720,721,1024,1440]) {
     await page.setViewportSize({width,height:1000})
     for(const officer of [false,true]) {
@@ -134,7 +135,7 @@ try {
   await page.getByRole('button',{name:'어두운 길 제보 닫기',exact:true}).press('Escape')
   assert.equal(await page.locator('.report-card').count(),0)
   assert.equal(await page.getByRole('button',{name:'어두운 길 제보 열기',exact:true}).evaluate(el=>el===document.activeElement),true)
-  assert.equal(await page.locator('.endpoint-choice').filter({hasText:'전주시청'}).count(),1)
+  assert.equal(await page.locator('.endpoint-choice').filter({hasText:'해님지역아동센터'}).count(),1)
   await userSwitch.uncheck()
   await page.getByRole('button',{name:'경로 초기화',exact:true}).click()
   assert.equal(await page.locator('.route-lamp, .night-light-glow, .route-option').count(),0)
