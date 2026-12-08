@@ -8,7 +8,7 @@ import { ChipButton, ChipCheckbox } from './components/ChipControls.tsx'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Point } from './lib/gis.ts'
 import { distance } from './lib/gis.ts'
-import { readLocationData } from './lib/locationData.ts'
+import { findPlaces, readLocationData, surveyEndpointPlaces } from './lib/locationData.ts'
 import type { Building, Place } from './lib/locationData.ts'
 import { inWansan } from './lib/wansan.ts'
 import { findWalkingPath } from './lib/walkingNetwork.ts'
@@ -37,6 +37,7 @@ import surveyJson from './data/yongmeori-survey.json'
 import { pointToLineDistance } from './lib/routeGeometry.ts'
 
 const survey=validateSurvey(surveyJson)
+const surveyPlaces=surveyEndpointPlaces(survey.roads)
 const errorText=(e:unknown)=>{
   const code=e instanceof Error?e.message:''
   return ({officer_required:'담당자 로그인이 필요합니다.',login_failed:'계정 또는 비밀번호를 확인해 주세요.',review_conflict:'다른 담당자가 먼저 수정했습니다. 새로고침 후 다시 확인해 주세요.',too_many_reports:'요청이 많습니다. 잠시 후 다시 시도해 주세요.',login_rate_limited:'로그인 시도가 많습니다. 15분 뒤 다시 시도해 주세요.',report_owner_required:'이 브라우저에서 등록한 제보만 수정·삭제할 수 있습니다.'} as Record<string,string>)[code]||'요청을 완료하지 못했습니다. 공유 서버 연결과 입력값을 확인해 주세요.'
@@ -119,7 +120,7 @@ function NightWorkspace({officer,onRoleChange}:{officer:boolean;onRoleChange:(of
   const draftMeters=draft.reduce((sum,p)=>sum+p.end-p.start,0)
   const row=snapshot?.rows.find(r=>r.id===selectedRow)
   const focus=useMemo(()=>row?.line,[row])
-  const matches=useMemo(()=>search.trim()?places.filter(([name])=>name.replaceAll(' ','').toLowerCase().includes(search.replaceAll(' ','').toLowerCase())).slice(0,12):[],[search,places])
+  const matches=useMemo(()=>findPlaces([...places,...surveyPlaces],search),[search,places])
   function beginDraft(parts:RoadPart[],id?:string) {setDraft(parts);setTrim([0,parts.reduce((sum,p)=>sum+p.end-p.start,0)]);setEditingReport(id);submission.current=id??crypto.randomUUID();setManual(false);setManualStart(undefined);setNotice('선택한 구간을 확인하고 시작·끝을 조절한 뒤 등록해 주세요.')}
   function cancelDraft(){setDraft([]);setManual(false);setManualStart(undefined);setEditingReport(undefined);submission.current=undefined}
   function chooseEndpoint(point:Point,name:string) {

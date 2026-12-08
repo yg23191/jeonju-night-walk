@@ -13,8 +13,8 @@ interface EndpointProps {
 export function EndpointPanel({from,to,picking,search,matches,ready,onPicking,onSearch,onPlace,onExample,onSwap,onReset,children}:EndpointProps) {
   return <section className="night-card endpoint-panel" id="walk-endpoints"><div className="section-title"><h2>출발과 도착</h2><ChipButton className="text-button" disabled={!ready} onClick={onExample}>예시 경로</ChipButton></div>
           {(['from','to'] as const).map(end=><ChipButton className={'endpoint-choice '+(picking===end?'chosen':'')} key={end} onClick={()=>onPicking(end)}><span>{end==='from'?'출발':'도착'}</span><strong>{(end==='from'?from:to)?.name||'지도에서 선택 또는 장소 검색'}</strong></ChipButton>)}
-          <label className="night-search">{picking==='from'?'출발':'도착'} 장소명 검색<input type="search" value={search} onChange={e=>onSearch(e.target.value)} placeholder="전주시청, 학교, 공원…"/></label>
-          {search.trim()&&<div className="place-results" role="list">{matches.length?matches.map(([name,,point],i)=><ChipButton key={i} onClick={()=>onPlace(point,name)}>{name}</ChipButton>):<p>완산구 장소 자료에 검색 결과가 없습니다. 지도를 직접 선택해 주세요.</p>}</div>}
+          <label className="night-search">{picking==='from'?'출발':'도착'} 장소명 검색<input type="search" value={search} onChange={e=>onSearch(e.target.value)} placeholder="장소명, 조사 골목명…"/></label>
+          {search.trim()&&<div className="place-results" role="list">{matches.length?matches.map(([name,,point],i)=><ChipButton key={i} onClick={()=>onPlace(point,name)}>{name}</ChipButton>):<p>등록된 완산구 장소·조사 구간에 검색 결과가 없습니다. 지도를 직접 선택해 주세요.</p>}</div>}
           <div className="inline-actions"><ChipButton onClick={onSwap}>출발·도착 바꾸기</ChipButton><ChipButton onClick={onReset}>경로 초기화</ChipButton></div>
           {children}
         </section>
