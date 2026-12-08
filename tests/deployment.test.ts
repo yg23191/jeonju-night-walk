@@ -7,6 +7,25 @@ import { join, resolve, dirname, basename } from 'node:path'
 import { tmpdir } from 'node:os'
 import { openCommunityStore } from '../server/storage.mjs'
 import { fromOffset } from '../src/lib/gis.ts'
+import pg from 'pg'
+
+test('only the Render private endpoint uses its self-signed TLS certificate; public endpoints retain certificate verification',async t=>{
+  let options:any
+  t.mock.method(pg,'Pool',function(input:any){
+    options=input
+    return {on(){},query:async()=>{throw new Error('configuration inspection only')},end:async()=>{}}
+  })
+  for(const [host,render,verify] of [
+    ['dpg-example-a',true,false],
+    ['dpg-example-a',false,true],
+    ['dpg-example-a.singapore-postgres.render.com',true,true],
+    ['example.neon.tech',true,true]
+  ] as const){
+    await assert.rejects(openCommunityStore({databaseUrl:`postgresql://user:password@${host}/db?sslmode=no-verify`,render}),/Community database unavailable/)
+    assert.equal(options.ssl.rejectUnauthorized,verify,`${host}, Render=${render}`)
+    assert.equal(new URL(options.connectionString).searchParams.has('sslmode'),false)
+  }
+})
 
 test('Render refuses ephemeral SQLite when no external database is configured',async()=>{
   await assert.rejects(openCommunityStore({filename:'not-created.sqlite',render:true}),/DATABASE_URL/)

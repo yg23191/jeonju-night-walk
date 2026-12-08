@@ -26,6 +26,8 @@ Vite의 `/api/community` 요청은 기본 `127.0.0.1:8787` 공유 서버로 프�
 
 ## Render 무료 배포 + PostgreSQL
 
+공개 API: `https://jeonju-night-walk-api.onrender.com` · Render 워크스페이스: `jeonju`. GitHub Pages의 `VITE_COMMUNITY_API_URL`은 이 원본 주소를 사용합니다. 서비스 상태는 `/api/community/health`, 공식 지도 키 가용 여부는 `/api/community/settings`에서 확인하며 비밀값은 반환하지 않습니다.
+
 [render.yaml](render.yaml)은 무료 Render API 전용 구성입니다. 프론트는 기존 GitHub Pages에 둡니다. 현재 구성은 같은 워크스페이스의 `jeonju-night-walk-db`에 연결 문자열을 비공개 참조합니다. 이 DB는 사용자가 선택한 **30일 만료 Render Free PostgreSQL**이며 장기 저장소가 아닙니다. 다른 워크스페이스에서는 같은 이름의 DB를 먼저 만들거나 `DATABASE_URL`을 외부 PostgreSQL 주소로 설정해야 합니다.
 
 현재 DB 만료 시각은 **2027-01-07 13:32 한국 시간**입니다. 만료 전에 전체 PostgreSQL 덤프를 안전한 위치에 보관하고, Neon 등 이전 대상에 복원한 다음 `DATABASE_URL`을 바꾸고 상태 검사·집계·내보내기를 검증합니다. CSV·GeoJSON만으로는 담당자 감사 기록 등 DB 전체를 복원할 수 없습니다. 자동 유료 전환은 설정하지 않습니다.
