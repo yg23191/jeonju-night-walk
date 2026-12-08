@@ -70,6 +70,7 @@ try {
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
   assert.equal(await page.locator('.night-crime-overlay').count(),1)
   await page.screenshot({path:resolve(folder,'mobile.png'),fullPage:true})
+  await page.getByRole('button',{name:'지도 패널 열기',exact:true}).click()
   await page.getByRole('slider',{name:'조도 임계값 lx'}).fill('0.5')
   await page.locator('.crime-route-message').waitFor({timeout:120000})
   assert.equal(requests.length,requestCount,'lux changes reuse the same official coverage')
